@@ -94,7 +94,7 @@ dialog{max-width:min(520px,92vw);background:var(--dialog);color:var(--text);bord
 <small>留空由 OpenD 查询名称。支持沪深股票、ETF 和原有沪金主连。</small>
 <button class="primary" id="addButton">加入自选</button></form></details>
 <div role="status" id="watchMessage"></div><p><input id=q placeholder="搜索名称或代码"></p><div id=list></div></aside><article>
-<div class=row><h2 id=title></h2><small id=status></small></div>
+<div class=row><h2 id=title></h2><small id=status></small><button id="syncStock" type="button">更新此股</button></div>
 <section><nav><label>行情来源<select id="source"><option value="futu">富途 OpenD · 前复权</option><option value="manual">手动导入</option></select></label><button id="reload">重新载入快照</button><span id="fresh"></span></nav>
 <p id="quoteInfo"></p><small>登录 OpenD 后，点击顶部「一键更新行情」即可更新全部沪深自选股。本机看盘请使用「启动看盘.command」，网页远程连接请使用「线上看盘.command」。合成成交量按 15 分钟逐根相加，可能与富途独立日线、周线有差异。当前小时、当天和本周的合成线可能仍在形成。</small>
 <details id="manual"><summary>从本地文件导入行情</summary><nav><select id=tf><option value="3">15 分钟</option><option value="2">60 分钟</option><option value="1">日线</option><option value="0">周线</option></select><select id=stamp><option value="0">收盘时间戳</option><option value="1">开盘时间戳</option></select><button class=primary id=load>导入本地行情</button><input hidden multiple type=file id=files accept=".csv,.txt,.tsv"><button id=sample>下载格式模板</button></nav>
@@ -225,52 +225,75 @@ if (onlineDashboard) {
 let timer;
 let lastFinished = 0;
 let requestPending = false;
-async function syncQuotes(start = false) {
-    if (requestPending) return;
+let quoteUpdateRunning = false;
+let quoteUpdateTarget = null;
+
+function updateQuoteButtons() {
+    const disabled = requestPending || quoteUpdateRunning || editing;
+    $('sync').disabled = disabled;
+    $('sync').textContent = quoteUpdateRunning && !quoteUpdateTarget ? '更新中…' : '一键更新行情';
+    $('syncStock').hidden = !/^(SH|SZ)\d{6}$/.test(code);
+    $('syncStock').disabled = disabled;
+    $('syncStock').textContent = quoteUpdateRunning && quoteUpdateTarget === code ? '更新此股中…' : '更新此股';
+    $('syncStock').title = '通过富途 OpenD 更新 '+code+' 的 15 分钟行情';
+}
+
+async function syncQuotes(start = false, selectedCode = null) {
+    if (requestPending || editing) return;
     requestPending = true;
     clearTimeout(timer);
-    const button = $('sync');
     const progress = $('syncProgress');
     const status = $('syncStatus');
-    button.disabled = true;
-    let busy = false;
+    updateQuoteButtons();
     try {
         const response = await dashboardRequest(start ? 'update' : 'status', {
             method: start ? 'POST' : 'GET',
+            body: selectedCode ? JSON.stringify({code:selectedCode}) : undefined,
             cache: 'no-store',
-            signal: AbortSignal.timeout(6000)
+            signal: AbortSignal.timeout(10000)
         });
-        if (!response.ok) throw new Error('连接已变更');
         const state = await response.json();
+        if (!response.ok && !state.running) {
+            quoteUpdateRunning = false;
+            progress.hidden = true;
+            status.textContent = state.message || '行情服务请求失败';
+            status.style.color = 'var(--notice)';
+            return;
+        }
         showQuota(state.quota);
         if (state.stocks) applyWatchlist(state.stocks);
-        busy = state.running;
+        quoteUpdateRunning = state.running;
+        quoteUpdateTarget = state.target;
         status.textContent = state.message;
-        status.style.color = state.error ? 'var(--notice)' : 'var(--accent)';
-        progress.hidden = !busy;
+        status.style.color = state.error || !response.ok ? 'var(--notice)' : 'var(--accent)';
+        progress.hidden = !quoteUpdateRunning;
         progress.max = state.total || 1;
         progress.value = state.done || 0;
-        if (!busy && state.finished && state.finished !== lastFinished) {
+        if (!quoteUpdateRunning && state.finished && state.finished !== lastFinished) {
             try {
                 await reloadSnapshot();
                 lastFinished = state.finished;
+                if (!state.error && state.target === code && !usingFutu()) {
+                    status.textContent += ' · 切换到富途行情可查看';
+                }
             } catch (error) {
                 status.textContent += ' · ' + error.message;
                 status.style.color = 'var(--notice)';
             }
         }
-        if (busy) timer = setTimeout(() => syncQuotes(), 1300);
+        if (quoteUpdateRunning) timer = setTimeout(() => syncQuotes(), 1300);
     } catch (error) {
         progress.hidden = true;
         status.style.color = 'var(--notice)';
         status.textContent = onlineDashboard ? '行情服务暂不可用，请检查 Mac 上的隧道与 OpenD。' : '请双击「启动看盘.command」并刷新网页。如浏览器询问，请允许本机连接。';
+        if (quoteUpdateRunning) timer = setTimeout(() => syncQuotes(), 2500);
     } finally {
         requestPending = false;
-        button.disabled = busy;
-        button.textContent = busy ? '更新中…' : '一键更新行情';
+        updateQuoteButtons();
     }
 }
 $('sync').onclick = () => syncQuotes(true);
+$('syncStock').onclick = () => syncQuotes(true, code);
 function item(){return data[code]??={bars:[[],[],[],[]],plan:{},marks:[]}}
 let pendingWrites=0;
 function save(){
@@ -319,7 +342,7 @@ async function editWatchlist(action, symbol, name = '') {
         return;
     }
     editing = true;
-    $('sync').disabled = true;
+    updateQuoteButtons();
     $('addButton').disabled = true;
     $('watchMessage').textContent = '正在保存…';
     try {
@@ -347,7 +370,7 @@ async function editWatchlist(action, symbol, name = '') {
         $('watchMessage').textContent = '请双击启动看盘.command 并刷新核对名单';
     } finally {
         editing = false;
-        $('sync').disabled = false;
+        updateQuoteButtons();
         $('addButton').disabled = false;
     }
 }
@@ -498,6 +521,7 @@ $('risk').textContent=ok?'计划盈亏比 '+((t-e)/(e-l)).toFixed(2)+' ∶ 1 · 
 let fields=[...Array.from({length:9},(_,i)=>$('f'+i)),$('notes')];fields.forEach(x=>x.oninput=()=>{item().plan[x.id]=x.value;evaluate();save()});
 function render(){
     list();
+    updateQuoteButtons();
     document.querySelector('article').hidden = !code;
     if (!code) {
         $('addForm').open = true;

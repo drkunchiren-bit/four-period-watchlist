@@ -36,8 +36,15 @@ const Chan = (() => {
     return 0;
   }
 
-  function strokes(bars) {
+  function strokes(bars,mode='strict') {
+    if (!['new','strict'].includes(mode)) throw Error('未知划笔规则');
     const points = [];
+    function valid(a,b){
+      if(b.j-a.j<(mode==='strict'?4:3) || b.i-a.i<4 || b.s*(b.v-a.v)<=0) return false;
+      const high=Math.max(a.v,b.v),low=Math.min(a.v,b.v);
+      return !bars.slice(a.j,b.j+1).some(k=>k.h>high || k.l<low);
+    }
+    const candidates=[],priorRuns=[];
     let count = 0;
     for (let j=1;j<bars.length-1;j++) {
       const b=bars[j], side=fractal(bars[j-1],b,bars[j+1]);
@@ -45,17 +52,37 @@ const Chan = (() => {
       count++;
       const field=side>0?'h':'l';
       const point={i:b[field+'Index'],v:b[field],s:side,j,seen:bars[j+1].seen};
+      candidates.push(point);
       const previous=last(points);
       if (!previous) points.push(point);
       else if (previous.s===side) {
-        if (side*(point.v-previous.v)>0) points[points.length-1]=point;
-      } else if (j-previous.j>=4 && side*(point.v-previous.v)>0) {
-        const between=bars.slice(previous.j,j+1);
-        if (between.some(k=>k.h>Math.max(point.v,previous.v)||k.l<Math.min(point.v,previous.v))) continue;
+        if (side*(point.v-previous.v)<=0) continue;
+        const origin=points.at(-2);
+        if(origin){
+          // Extending a movable endpoint may expose an intervening breach of its origin.
+          // Re-anchor only on a valid, more extreme fractal, with evidence available now.
+          const breach=bars.slice(origin.j,j+1).some(k=>side>0?k.l<origin.v:k.h>origin.v);
+          if(breach){
+            const better=candidates.filter(q=>q.j>origin.j && q.s===origin.s)
+              .sort((a,b)=>origin.s*(b.v-a.v))[0];
+            if(!better || origin.s*(better.v-origin.v)<=0) continue;
+            // Never bridge an invalid leg. Archive the earlier run and restart locally.
+            if(points.length>2 && !valid(points.at(-3),better)){
+              priorRuns.push(points.slice(0,-2));
+              points.length=0;
+            } else points.length-=2;
+            const anchor={...better,seen:point.seen};
+            points.push(anchor);
+            if(valid(anchor,point)) points.push(point);
+            continue;
+          }
+        }
+        points[points.length-1]=point;
+      } else if (valid(previous,point)) {
         points.push(point);
       }
     }
-    return {points,count};
+    return {points,count,priorRuns};
   }
 
   function interval(a,b) {
@@ -236,12 +263,48 @@ const Chan = (() => {
     return {zones,events,comparisons};
   }
 
-  function analyze(bars,manual=[],closed=bars.length) {
+  // Display only. Keep the last fractal movable and never feed live extrema into signals.
+  function displayPath(points,bars) {
+    if (!points.length) return [];
+    const path=points.slice(0,-1), pivot={...last(points),moving:true};
+    let reverse;
+    for(let i=pivot.i+1;i<bars.length;i++){
+      const same=pivot.s>0?bars[i].h:bars[i].l;
+      const other=pivot.s>0?bars[i].l:bars[i].h;
+      if(pivot.s*(same-pivot.v)>0){
+        Object.assign(pivot,{i,v:same,live:true,seen:undefined,j:undefined});
+        reverse=undefined;
+      } else if(pivot.s*(other-pivot.v)<0 && (!reverse || pivot.s*(other-reverse.v)<0)){
+        reverse={i,v:other,s:-pivot.s,moving:true,live:true};
+      }
+    }
+    path.push(pivot);
+    // Only show a counter-move after the most recent extreme, never infer intrabar order.
+    if(reverse && !pivot.live) path.push(reverse);
+    return path;
+  }
+
+  // Retain every rolling intersection, including overlapping histories. No promotion to zones.
+  function strokeBands(stable){
+    const bands=[];
+    for(let j=0;j+3<stable.length;j++){
+      const {lo,hi}=common(stable,j);
+      if(hi>lo) bands.push({lo,hi,start:stable[j].i,finish:stable[j+3].i,
+        seen:stable[j+3].seen});
+    }
+    return bands;
+  }
+
+  function stablePoints(run){
+    return run.slice(0,-1).map((p,i)=>({...p,seen:Math.max(p.seen,run[i+1].seen)}));
+  }
+
+  function analyze(bars,manual=[],closed=bars.length,mode="strict") {
     const mac=momentum(bars),complete=bars.slice(0,closed);
     const merged=standardize(complete.map((b,i)=>({h:b.h,l:b.l,hIndex:i,lIndex:i,seen:i})));
-    const {points:pts,count}=strokes(merged);
+    const {points:pts,count,priorRuns}=strokes(merged,mode);
     // Reserve the moving stroke endpoint. A following opposite pivot supplies evidence.
-    const stable=pts.slice(0,-1).map((p,i)=>({...p,seen:pts[i+1].seen}));
+    const stable=stablePoints(pts);
     const {ends,pending,resets}=segments(stable);
     const indexes=new Map(complete.map((b,i)=>[b.t,i]));
     const supplied=manual.filter(m=>m.t<=last(complete)?.t);
@@ -260,7 +323,9 @@ const Chan = (() => {
         event.superseded=event.index<points.length-1;
       }
     }
-    return {pts,mac,ends,pending,resets,basis,invalid,closed,count,merged:merged.length,
+    const history=priorRuns.flatMap(run=>strokeBands(stablePoints(run)));
+    return {mode,priorRuns,stable,path:displayPath(pts,bars),strokeBands:history.concat(strokeBands(stable)),
+      pts,mac,ends,pending,resets,basis,invalid,closed,count,merged:merged.length,
       manual:!!manual.length,ambiguous:merged.some(b=>b.ambiguous),strokeEvents,...result};
   }
   return {analyze,standardize,strokes,features,segments,structures,momentum};

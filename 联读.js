@@ -48,20 +48,20 @@ function prepareSeries() {
         const bars=series[p],forming=readings[p].forming;
         const closed=Math.max(0,bars.length-Number(forming));
         const evidence=endpoints(p).filter(e=>!offset || e.observed<=bars[closed-1]?.t);
-        const result=Chan.analyze(bars,evidence,closed);
+        const result=Chan.analyze(bars,evidence,closed,$('penRule').value);
         readings[p]={...result,forming,tail:bars[closed-1],bars};
     }
     $('range').textContent=(offset?'回看至 ':'行情截至 ')+cutoff+' · 每图 '+count+' 根';
 }
 
 function swingFacts(r) {
-    const highs=r.pts.filter(p=>p.s>0).slice(-2);
-    const lows=r.pts.filter(p=>p.s<0).slice(-2);
+    const highs=r.stable.filter(p=>p.s>0).slice(-2);
+    const lows=r.stable.filter(p=>p.s<0).slice(-2);
     if (highs.length<2 || lows.length<2) return '可比较的高低点不足';
     const high=highs[1].v-highs[0].v,low=lows[1].v-lows[0].v;
     const direction=high>0&&low>0?'高低点抬升':high<0&&low<0?'高低点下移':
         high<0&&low>0?'高低点收敛':high>0&&low<0?'高低点外扩':'高点或低点持平';
-    return direction+'（高 '+highs.map(p=>fmt(p.v)).join(' → ')+'，低 '+lows.map(p=>fmt(p.v)).join(' → ')+'）';
+    return '稳定笔'+direction+'（高 '+highs.map(p=>fmt(p.v)).join(' → ')+'，低 '+lows.map(p=>fmt(p.v)).join(' → ')+'）';
 }
 
 function describe(r) {
@@ -103,33 +103,39 @@ function signalText(r,e) {
         '。'+(e.broken?'后续于 '+e.broken+' 越过结构参考位 ':'后续复核'+(e.side>0?'跌破 ':'升破 '))+fmt(e.boundary);
 }
 
-// Calendar overlap supports inspection. Structural parentage still needs a chosen decomposition.
-function insideLeg(p) {
+// Locate the actual extrema inside each parent candle, then replay only through
+// the second extremum. Matching prices/times alone cannot certify a structural level.
+function insideLeg(p,points=readings[p].path.slice(-2)) {
     const upper=readings[p],lower=readings[p+1];
-    if (!lower || upper.pts.length<2 || !lower.tail) return '';
-    const [a,b]=upper.pts.slice(-2);
-    const start=upper.bars[a.i].t,finish=upper.bars[b.i].t;
-    let left=start,right=finish;
-    if (p===0) {
-        const monday=new Date(start.slice(0,10));
-        monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
-        left=monday.toISOString().slice(0,10);
-    } else if (p===1) {
-        right=finish.slice(0,10)+' 23:59';
-    } else {
-        const minutes=Number(start.slice(11,13))*60+Number(start.slice(14,16))-45;
-        left=start.slice(0,11)+String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
-    }
-    const name=period[p+1].split(' · ')[0];
+    if (!lower || points.length<2 || !lower.tail) return '';
     if (gold() && p===2) return '夜盘时段需人工对齐小时与分钟端点。';
-    if (lower.bars[0].t.slice(0,10)>left.slice(0,10) || lower.tail.t.slice(0,10)<finish.slice(0,10))
-        return name+'样本未覆盖上图末笔日期，内部结构待补。';
-    const within=i=>lower.bars[i].t>=left && lower.bars[i].t<=right;
-    const turns=lower.pts.filter(x=>within(x.i));
-    const signals=lower.events.filter(e=>within(e.i)&&within(e.seen));
-    return '末笔 '+start+' 至 '+finish+' 对应的'+name+'窗口内有 '+turns.length+
-        ' 个候选笔端点，'+(signals.length?'期间具备证据的候选为 '+signals.map(e=>e.label+' '+lower.bars[e.i].t).join('、'):'暂无期间具备证据的买卖点候选')+
-        '。按时间对照，需核实实际包含关系。';
+    const name=period[p+1].split(' · ')[0];
+    function bucket(t){
+        const d=t.slice(0,10);
+        if(p===1) return d;
+        if(p===2){
+            const m=+t.slice(11,13)*60+Number(t.slice(14,16));
+            return d+'-'+(m<=630?0:m<=690?1:m<=840?2:3);
+        }
+        const date=new Date(d);
+        date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+        return date.toISOString().slice(0,10);
+    }
+    const matched=points.map(q=>{
+        const key=bucket(upper.bars[q.i].t),field=q.s>0?'h':'l';
+        const group=lower.bars.filter(b=>bucket(b.t)===key);
+        const extreme=group.reduce((best,b)=>!best || q.s*(b[field]-best[field])>=0?b:best,null);
+        return extreme && extreme[field]===q.v ? lower.bars.indexOf(extreme) : -1;
+    });
+    const [a,b]=matched,label=points.map(q=>fmt(q.v)).join(' → ')+' · '+name;
+    if(a<0 || b<=a || b>=lower.closed) return label+'极值未对齐或尚未收线，待核。';
+    const prefix=lower.bars.slice(0,b+1);
+    const replay=Chan.analyze(prefix,[],prefix.length,upper.mode);
+    const turns=replay.stable.filter(q=>q.i>=a);
+    const legs=replay.ends.filter(q=>q.i>=a);
+    return label+'极值对应 '+lower.bars[a].t+' 至 '+lower.bars[b].t+
+        '。截至后一个极值重算，区间内有 '+turns.length+' 个稳定笔端点、'+legs.length+
+        ' 个自动线段端点。仍须核查数据缺口、子走势级别及完成性。';
 }
 
 function jointReview() {
@@ -202,7 +208,16 @@ function evidencePanel(p,box) {
         return node;
     }
     add(describe(r),panel,'strong');
+    const moving=r.path.at(-1);
+    if(moving) add((r.mode==='strict'?'严格旧笔':'后期新笔')+' · 未完成走势暂'+(moving.s>0?'高 ':'低 ')+fmt(moving.v)+' · '+pointText(r.bars,moving.i)+'，仅供跟踪。');
+    if(r.strokeBands.length){
+        const history=document.createElement('details');
+        add('历史三笔重叠 · '+r.strokeBands.length+' 个滑动窗口，逐项核对级别',history,'summary');
+        for(const b of [...r.strokeBands].reverse()) add(pointText(r.bars,b.start)+' 至 '+pointText(r.bars,b.finish)+' · '+fmt(b.lo)+'–'+fmt(b.hi)+' · 最近收盘在区间'+position(r.tail.c,b)+' · 证据截至 '+pointText(r.bars,b.seen),history);
+        panel.append(history);
+    }
     if (z) add('近期候选笔　'+swingFacts(r));
+    if(r.priorRuns.length) add('历史划笔有 '+r.priorRuns.length+' 处分界，保留早期笔与重叠记录。自动线段及信号只计算最近连续部分。');
     if (r.resets && !r.manual) add('较早分段存在断点，仅采用最近连续分解。');
     const lastPoint=r.basis.at(-1);
     if (lastPoint) add('分解至 '+pointText(r.bars,lastPoint.i)+'，之后的走势仍待核实。');
@@ -220,7 +235,12 @@ function evidencePanel(p,box) {
         Math.max(0,r.pts.length-1)+' 笔候选 → '+Math.max(0,r.ends.length-1)+' 段候选',details);
     add(r.pending+'。'+(r.ambiguous?'样本左端包含方向不明，已从后续方向开始。':''),details);
     const nested=insideLeg(p);
-    if (nested) add(nested,details);
+    if (nested) add(nested,panel);
+    if(readings[p+1] && r.stable.length>1){
+        add('最近稳定笔的下级极值对照',details,'strong');
+        for(let j=r.stable.length-1;j>=Math.max(1,r.stable.length-5);j--)
+            add(insideLeg(p,r.stable.slice(j-1,j+1)),details);
+    }
     const end=r.ends.at(-1);
     if (end) add('自动分段最后端点 '+pointText(r.bars,end.i)+'，'+(end.gap?'有缺口，已检查反向分型':'无缺口')+'。此后分段待核。',details);
     if (z) {
@@ -300,7 +320,7 @@ function reviewEvent(p,r,e) {
         if (dialog.returnValue==='save' && evidence) {
             item().marks.push({p,t:r.bars[e.i].t,at:new Date().toLocaleString(),
                 reviewId:reviewIdentity(p,r,e),reviewedThrough:r.tail.t,
-                note:'人工核验 · '+sourceName()+' · 复核行情截至 '+r.tail.t+' · '+signalText(r,e)+' · '+evidence});
+                note:'人工核验 · '+(r.mode==='strict'?'严格旧笔':'后期新笔')+' · '+sourceName()+' · 复核行情截至 '+r.tail.t+' · '+signalText(r,e)+' · '+evidence});
             save();marks();draw(p);
         }
         dialog.remove();

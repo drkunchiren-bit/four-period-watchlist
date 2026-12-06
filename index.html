@@ -85,7 +85,45 @@ button:disabled{opacity:.6;cursor:wait}
 @media(max-width:720px){aside{max-height:340px}}
 .evidence{margin:10px 0;line-height:1.7;overflow-wrap:anywhere}.evidence details{padding:8px 0;border:0;border-top:1px solid var(--divider);border-radius:0;margin:5px 0}.evidence details div{margin:5px 0;color:var(--secondary)}#joint{border-left:3px solid var(--accent)}#joint button{margin-top:10px}#joint div:nth-child(6){color:var(--notice);margin-top:8px}
 dialog{max-width:min(520px,92vw);background:var(--dialog);color:var(--text);border:1px solid var(--border);border-radius:12px}dialog::backdrop{background:#0009}dialog label{width:100%}dialog .check{display:block}.annotationMenu{margin:8px 0}.annotationMenu select{flex:1;min-width:0}.annotationInfo{font-size:13px;color:var(--secondary);margin:6px 0;line-height:1.7}.annotationInfo button{padding:3px 9px}.chartLabel{cursor:pointer}.chartLabel:hover rect,.chartLabel:focus rect{stroke-width:2.5;fill:var(--mark-hover)}.chartLabel:focus{outline:none}
-.outsideMarks{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-height:122px;overflow:auto}.outsideMarks button{font-size:12px;padding:4px 8px}.historyChart{border-top:1px solid var(--divider);margin-top:10px;padding:12px 0 2px}.historyHeading{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.historyChart [data-pointer]{cursor:pointer}.chartState{margin:5px 0;color:var(--secondary);font-size:13px}</style>
+.outsideMarks{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-height:122px;overflow:auto}.outsideMarks button{font-size:12px;padding:4px 8px}.historyChart{border-top:1px solid var(--divider);margin-top:10px;padding:12px 0 2px}.historyHeading{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.historyChart [data-pointer]{cursor:pointer}.chartState{margin:5px 0;color:var(--secondary);font-size:13px}
+/* Shared tracks keep each pair aligned when captions wrap or a panel has no history. */
+#charts{gap:16px}
+#charts>section{min-width:0;overflow-wrap:anywhere}
+#charts>section>h3{margin:0 0 5px}
+#charts .annotationMenu{gap:6px;align-items:center}
+#charts .annotationMenu select{flex:1 1 185px;width:100%;text-overflow:ellipsis}
+#charts .annotationMenu button{max-width:100%;white-space:normal}
+#charts .chartState{margin:0 0 6px;line-height:1.55;align-self:stretch;display:flex;flex-direction:column}
+#charts .rangeCaption{margin-top:auto;padding-top:6px;color:var(--mark-stroke);font-weight:600;font-variant-numeric:tabular-nums}
+#charts .rangeCaption span{display:inline-block;margin-right:12px}
+#charts .historyChart{margin:4px 0;padding:8px 0;border:0;border-block:1px solid var(--divider);border-radius:0}
+#charts .historyChart summary{font-weight:600}
+#charts .historyChart small{display:block;margin:5px 0}
+#charts .evidence{min-width:0;margin:9px 0}
+#charts .evidence>div{margin:4px 0}
+#charts .chartActions{align-self:end;padding-top:6px}
+@media(min-width:1081px){
+  @supports(grid-template-rows:subgrid){
+    #charts>section{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;grid-row:span 9;row-gap:0;align-items:start}
+    #charts>section>h3{grid-row:1}
+    #charts>section>small{grid-row:2}
+    #charts .annotationMenu{grid-row:3}
+    #charts .chartState{grid-row:4}
+    #charts>section>svg{grid-row:5}
+    #charts .annotationInfo{grid-row:6}
+    #charts .chartHistory{grid-row:7;min-width:0}
+    #charts .evidence{grid-row:8}
+    #charts .chartActions{grid-row:9}
+    #charts .empty{grid-row:2 / 10}
+  }
+}
+@media(max-width:540px){
+  #charts>section{padding:12px 9px}
+  #charts .annotationMenu>*{flex:1 1 100%}
+  #charts .annotationMenu [hidden]{display:none}
+  #charts .annotationInfo,#charts .chartState{font-size:12px}
+}
+</style>
 <header><b>四周期 <span style="color:var(--accent)">/</span> 走势研究</b><small>富途 OpenD · 本地快照</small><small id="coverage"></small><button class="primary" id="sync">一键更新行情</button><progress hidden id="syncProgress" style="width:110px;accent-color:var(--button-bg)"></progress><span role="status" id="syncStatus"></span><button class=push id=backup>备份手动数据和笔记</button><button id=restore>恢复备份</button><input hidden type=file id=json accept=".json"></header>
 <main><aside><b>自选 · <span id="watchCount"></span> / <span id="watchLimit">—</span></b><div><small id="quotaInfo"></small></div>
 <details id="addForm"><summary>＋ 添加自选</summary>
@@ -99,21 +137,21 @@ dialog{max-width:min(520px,92vw);background:var(--dialog);color:var(--text);bord
 <p id="quoteInfo"></p><small>登录 OpenD 后，点击顶部「一键更新行情」即可更新全部沪深自选股。本机看盘请使用「启动看盘.command」，网页远程连接请使用「线上看盘.command」。合成成交量按 15 分钟逐根相加，可能与富途独立日线、周线有差异。当前小时、当天和本周的合成线可能仍在形成。</small>
 <details id="manual"><summary>从本地文件导入行情</summary><nav><select id=tf><option value="3">15 分钟</option><option value="2">60 分钟</option><option value="1">日线</option><option value="0">周线</option></select><select id=stamp><option value="0">收盘时间戳</option><option value="1">开盘时间戳</option></select><button class=primary id=load>导入本地行情</button><input hidden multiple type=file id=files accept=".csv,.txt,.tsv"><button id=sample>下载格式模板</button></nav>
 <p id=msg role=status></p><details open><summary>首次使用 · 行情格式与合成规则</summary>选择周期后导入 CSV / TSV，可多选同周期文件。列名支持中文或英文。日期时间（如 2026-12-01 09:45）、开盘、最高、最低、收盘必填，成交量可选。代码列可混合多个标的，省略时归入当前标的。沪金保留原时间戳。仅导入已收盘数据，使用同一复权口径和交易所当地时间。重复时间以新数据覆盖。<br>A 股及 ETF 可仅导入 15 分钟数据，按午休分段合成 60 分钟、日线、周线。更高周期优先使用独立导入的数据，留意各图截止时间。缺失时段及最后一周可能不完整。沪金请分别导入四周期。数据保存在当前浏览器，请定期备份手动数据和笔记。</details></details></section>
-<nav><b>多周期联读</b><button id=less>放大</button><button id=more>缩小</button><button id=prev>回看</button><button id=next>前进</button><button id=latest>最新</button><small id=range></small></nav>
-<section id="joint"></section><small>金色顶底为候选笔端点，虚线框为三笔重叠参考。蓝框标出中枢候选的上沿 ZG 和下沿 ZD，紫框为手动中枢。红色向上箭头标买点，绿色向下箭头标卖点，灰色表示后续越过参考位。带「笔级」的标签按已稳定的笔筛选，需核对次级别走势。点击标签查看证据时间。金线为候选笔，青线为候选线段或人工分解。</small><div id=tip>移动查看行情，点击 K 线记录判断</div><div class=grid id=charts></div>
+<nav><b>多周期联读</b><label>划笔 <select id="penRule"><option value="new">后期新笔</option><option value="strict">严格旧笔</option></select></label><button id=less>放大</button><button id=more>缩小</button><button id=prev>回看</button><button id=next>前进</button><button id=latest>最新</button><small id=range></small></nav>
+<section id="joint"></section><small>金色实线为稳定笔，虚线为可变末笔或试探走势，不参与稳定信号。金色虚框标出不同价带的历史三笔重叠，全部区间见图下明细。蓝框标出中枢候选的上沿 ZG 和下沿 ZD，紫框为手动中枢。红色向上箭头标买点，绿色向下箭头标卖点，灰色表示后续越过参考位。带「笔级」的标签按已稳定的笔筛选，需核对次级别走势。点击标签查看证据时间。金线为候选笔，青线为候选线段或人工分解。</small><div id=tip>移动查看行情，点击 K 线记录判断</div><div class=grid id=charts></div>
 <section><h3>交易判断 · 同一标的的两种来源共用笔记和价位，切换时核对复权口径</h3><div id=choices class=row></div><p id=verdict></p><div class=row id=prices></div><p id=risk></p><textarea id=notes rows=3 placeholder="记录中枢边界、计划仓位、加减仓条件和退出依据"></textarea><small id=saved></small></section>
 <section><h3>图上标记与复盘</h3><div id=marks></div></section>
 <details><summary>判读手册 · 信号定义与退出纪律</summary>
 <p>① 环境与选股。手动评估大盘和板块，排除流动性不足或重大事件风险。周线看同向中枢是否抬升、下移或重叠。初版仅研究顺势做多。</p>
 <p>② 日线画最近中枢与前高，判断剩余空间。60 分钟等回调到支撑并止跌。周线向下、位置不清或压力过近时等待。各图周期仅是观察窗口，不自动等同于缠论递归级别。</p>
-<p>③ 依据项目 Chanlun 技能及《教你炒股票》108 课。第 62、65、67、71、81 课用于处理包含、分型、笔和线段。采用较保守的笔间距，合并后两分型之间至少留一根独立 K 线。末笔可变化。线段按反向笔组成特征序列，有缺口时继续检查反向分型。若未形成合法分段就越过起点，从反向极值重新起算，仅展示最近连续分解。复杂分界、样本起点和多义分解需要人工核图。</p>
+<p>③ 依据项目 Chanlun 技能及《教你炒股票》108 课。第 62、65、67、71、81 课用于处理包含、分型、笔和线段。可切换后期新笔，合并后两分型不共用 K 线，原始极值之间至少隔三根。默认的严格旧笔另要求合并后两分型之间有独立 K 线。切换规则会重算四图，人工端点保留。旧版核验保留在笔记，新算法需重新核验。末笔可变化。线段按反向笔组成特征序列，有缺口时继续检查反向分型。若未形成合法分段就越过起点，从反向极值重新起算，仅展示最近连续分解。复杂分界、样本起点和多义分解需要人工核图。</p>
 <p>④ 第 17–20、33、53、77 课用于中枢。自动线段只提供重叠候选。展开图下「人工核验次级别走势」，可用同级子走势端点重新计算。前三段共同范围固定为 ZD 至 ZG，后续比较区间及波动范围。边界相等须复核。紫色手动画线仅作价格参照。</p>
 <p>第 21、24、27、29、37、101 课用于一、二类点。先核实同级趋势及末端新极值，再对比进入和离开的同向 MACD 柱面积与 DIF 极值。两项减弱是网页的保守筛选条件。盘整背驰单列。二类候选追溯到一类候选后的首次反向走势及回抽，越过原极值时复核弱势分支。三类候选要求离开后首次回试守住相应边界。二、三类可重合。第 53 课后附讨论仅供辨析。</p>
 <p>第 44、61、86–102 课用于区间套和小转大。逐级核实末端、所属中枢和回抽。小级别预警后，观察主级别延续条件是否失效，再判断结构改变。板块、大盘及基本面由你另行核验。各图独立分解，复杂递归级别需人工确认。</p>
 <p>合成周期按沪深常规收盘时刻处理，节假日缩短周保守等待下一周，停牌和数据缺口需核对。手动独立周期请导入完整已收盘数据。回看按最细窗口截断，后续行情可能修改端点。证据日期是当前分解所用数据的截止日期，历史标记不能直接用作成交时刻。</p>
 <p>⑤ 下单前写明失效位、第一压力和风险预算。浮亏不摊平。15 分钟顶背驰先观察，反弹失败考虑减仓，60 分钟关键支撑失守或触及计划止损按可成交条件退出，禁止临时放宽止损。普通 A 股注意当日新仓卖出限制、跳空和跌停。沪金主连仅作观察，实际合约另算乘数与保证金。</p>
 <p>⑥ 每周按买点类型复盘实际成交、费用、最大回撤和每笔盈亏相对计划风险的倍数。用当时可见数据逐根验证，再做样本外检验。规则未经收益验证。</p></details>
-</article></main><script src="chanlun.js?v=3"></script><script src="联读.js?v=3"></script><script src="图表标注.js?v=4"></script><script src="pages.js?v=9913f68e1413"></script><script>
+</article></main><script src="chanlun.js?v=6"></script><script src="联读.js?v=6"></script><script src="图表标注.js?v=8"></script><script src="pages.js?v=9913f68e1413"></script><script>
 const onlineDashboard = true;
 const stocks=window.watchlist || [],$=id=>document.getElementById(id),period=['周线 · 方向','日线 · 区间','60 分钟 · 位置','15 分钟 · 触发'],esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=x=>+x.toFixed(4),gold=()=>code==='au9999';
 let code=stocks[0]?.[0] || '',db,data={},count=72,offset=0,series=[],active=0;
@@ -430,6 +468,22 @@ let t=day;if(p>=2){if(+m[4]>23||+m[5]>59)bad();if(start&&k!=='au9999')min+=p===3
 let [o,h,l,c,v]=cols.map(j=>a[j]?Number(a[j]):null);if(![o,h,l,c].every(x=>Number.isFinite(x)&&x>0)||h<Math.max(o,c)||l>Math.min(o,c)||v!==null&&(!Number.isFinite(v)||v<0))bad();(out[k]??=[]).push({t,o,h,l,c,v})})}
 $('load').onclick=()=>$('files').click();
 $('files').onchange=async e=>{let out={},p=+$('tf').value,start=+$('stamp').value,selected=code;try{for(let f of e.target.files){let b=await f.arrayBuffer(),s=new TextDecoder().decode(b);if(s.includes('�'))s=new TextDecoder('gb18030').decode(b);parse(s,p,start,selected,out)}if(!Object.keys(out).length)throw Error('没有行情行');for(let [k,a] of Object.entries(out)){let d=data[k]??={bars:[[],[],[],[]],plan:{},marks:[]};d.source="manual";d.bars[p]=[...new Map([...d.bars[p],...a].map(b=>[b.t,b])).values()].sort((a,b)=>a.t.localeCompare(b.t))}code=Object.keys(out)[0];offset=0;save();render();$('msg').textContent='已读取 '+Object.keys(out).length+' 个标的，共 '+Object.values(out).flat().length+' 行。请核对截止时间。'}catch(x){$('msg').textContent='导入失败 · '+x.message}e.target.value=''};
+// Reserve identical label lanes above price and below candles for both charts.
+const pairedCharts=matchMedia('(min-width:1081px)');
+function alignPlots(){
+    for(let i=0;i<4;i+=2){
+        const pair=[i,i+1].map(p=>$('g'+p)?.querySelector('svg.mainPlot')).filter(Boolean);
+        for(const plot of pair){
+            const group=pairedCharts.matches?pair:[plot];
+            const top=Math.max(...group.map(v=>Number(v.dataset.top)));
+            const bottom=Math.max(...group.map(v=>Number(v.dataset.bottom)));
+            plot.setAttribute('viewBox','0 '+(-top)+' 610 '+(302+top+bottom));
+            plot.querySelector('.oscillator').setAttribute('transform','translate(0 '+bottom+')');
+        }
+    }
+}
+pairedCharts.addEventListener('change',alignPlots);
+
 function agg(a,p){let map=new Map;for(let b of a){let d=b.t.slice(0,10),key=d;if(p===0){let z=new Date(d);z.setUTCDate(z.getUTCDate()-(z.getUTCDay()+6)%7);key=z.toISOString().slice(0,10)}if(p===2){let n=+b.t.slice(11,13)*60+ +b.t.slice(14);key+=['A','B','C','D'][n<=630?0:n<=690?1:n<=840?2:3]}
 let x=map.get(key),t=p===2?b.t:d;if(!x)map.set(key,{...b,t});else Object.assign(x,{t,h:Math.max(x.h,b.h),l:Math.min(x.l,b.l),c:b.c,v:x.v==null||b.v==null?null:x.v+b.v})}return [...map.values()]}
 function draw(p){
@@ -440,9 +494,10 @@ const identity=code+'-'+sourceName();
 const same=box.dataset.identity===identity;
 const previousMode=same?$('mode'+p):null;
 const editorOpen=previousMode?.parentElement.open;
-const evidenceOpen=same && box.querySelector('.evidence details')?.open;
+const historyOpen=same && box.querySelector('.historyChart')?.open;
+const opened=same?[...box.querySelectorAll('.evidence details')].map(d=>d.open):[];
 box.dataset.identity=identity;
-box.innerHTML='<h3>'+period[p]+'</h3>';if(!a.length){box.innerHTML+='<div class=empty>当前截止时间没有可用行情</div>';return}
+box.innerHTML='<h3>'+period[p]+'</h3>';if(!a.length){box.innerHTML+='<div class=empty>当前截止时间没有可用行情</div>';alignPlots();return}
 const bands=view.visible.filter(x=>x.type==='zone');
 let {mac}=r,last=a.at(-1),hi=Math.max(...a.map(b=>b.h),...bands.map(z=>z.high)),lo=Math.min(...a.map(b=>b.l),...bands.map(z=>z.low)),span=hi-lo||1,X=i=>10+(i-base+.5)*520/a.length,Y=v=>30+150*(hi-v)/span,M=Math.max(.000001,...mac.slice(base).flat().map(Math.abs)),my=v=>244-28*v/M,red='var(--plot-up)',green='var(--plot-down)',golden='var(--plot-stroke)',line=(x,y,u,v,c,w=1)=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c='var(--muted)')=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="13">'+esc(t)+'</text>',s='';
 for(let i=0;i<=4;i++){let v=lo+span*i/4;s+=line(5,Y(v),530,Y(v),'var(--plot-grid)')+txt(535,Y(v)+4,fmt(v))}
@@ -458,11 +513,12 @@ a.forEach((bar,i)=>{
     if(i)for(let n=0;n<2;n++)oscillator+=line(X(j-1),my(mac[j-1][n]),x,my(m[n]),n?golden:'var(--plot-dif)');
 });
 s+='<defs><clipPath id="clip'+p+'"><rect x="5" y="5" width="525" height="196"/></clipPath></defs><g clip-path="url(#clip'+p+')">';
-for(const [points,color,width] of [[r.pts,'var(--plot-stroke)',1.2],[r.basis,'var(--plot-segment)',2.3]]){
+for(const [points,color,width] of [...r.priorRuns.map(run=>[run,'var(--plot-stroke)',1.2]),[r.path,'var(--plot-stroke)',1.2],[r.basis,'var(--plot-segment)',2.3]]){
     for(let j=1;j<points.length;j++){
         const first=points[j-1],second=points[j];
         if(second.i<base || first.i>=end)continue;
-        s+=line(X(first.i),Y(first.v),X(second.i),Y(second.v),color,width);
+        const edge=line(X(first.i),Y(first.v),X(second.i),Y(second.v),color,width);
+        s+=second.moving?'<g class="liveStroke" stroke-dasharray="5 3">'+edge+'</g>':edge;
     }
 }
 s+='</g>';
@@ -470,12 +526,12 @@ for(const mark of item().marks.filter(m=>m.p===p)){
     const i=a.findIndex(b=>b.t===mark.t);
     if(i>=0)s+=txt(X(base+i)-7,Y(a[i].h)-1,'◆','var(--mark-manual)');
 }
-s+=strokes.labels+annotation.labels+'<g transform="translate(0 '+annotation.bottom+')">'+oscillator+
+s+=strokes.labels+annotation.labels+'<g class="oscillator" transform="translate(0 '+annotation.bottom+')">'+oscillator+
     txt(5,296,a[0].t)+txt(382,296,last.t)+'</g>';
 const height=302+annotation.top+annotation.bottom;
 box.innerHTML+='<small>'+(auto?'合成':usingFutu()?'富途 · 前复权':'手动导入')+
     (view.selected?' · 标记定位':'')+' · 图末 '+esc(last.t)+' · 收 '+last.c+
-    ' · 分析截至 '+esc(all.at(-1).t)+'</small><svg viewBox="0 '+(-annotation.top)+' 610 '+height+'">'+s+'</svg>';
+    ' · 分析截至 '+esc(all.at(-1).t)+'</small><svg class="mainPlot" data-top="'+annotation.top+'" data-bottom="'+annotation.bottom+'" viewBox="0 '+(-annotation.top)+' 610 '+height+'">'+s+'</svg>';
 annotationMenu(p,r,entries,view,box);
 historicalChart(p,r,entries,view,box);
 const state=document.createElement('div');
@@ -488,20 +544,39 @@ state.textContent=(view.selected?'定位区间':'最新图窗')+' · '+(visibleZ
     ' · '+(visibleSignals.length?visibleSignals.length+' 个买卖点标记':'此图窗暂无买卖点')+
     (offscreen?(view.selected?'，其他标记见上方列表':'，另有 '+offscreen+' 个见下方历史图'):'');
 if (!signals.length) state.textContent+=' · 当前数据暂无符合条件的信号';
+if(strokes.ranges.length){
+    const caption=document.createElement('div');
+    caption.className='rangeCaption';
+    caption.textContent='三笔参考　';
+    for(const range of strokes.ranges){
+        const span=document.createElement('span');
+        span.textContent=range;
+        caption.append(span);
+    }
+    state.append(caption);
+}
 box.querySelector('svg').before(state);
+const history=document.createElement('div');
+history.className='chartHistory';
+for(const node of box.querySelectorAll('.outsideMarks,.historyChart'))history.append(node);
+box.append(history);
 evidencePanel(p,box);
 if(previousMode){
     $('mode'+p).value=previousMode.value;
     $('mode'+p).parentElement.open=editorOpen;
 }
-if(evidenceOpen)box.querySelector('.evidence details').open=true;
-let btn=document.createElement('button');btn.textContent=manual?'手动中枢 '+manual.join(' – '):'设定中枢上下沿';btn.onclick=()=>{let v=prompt('输入下沿和上沿，以空格分隔。清空后确定可移除。紫框覆盖当前图窗，自动候选单独计算。',manual?.join(' ')||'');if(v===null)return;let a=v.trim().split(/[ ,，]+/).map(Number);if(!v.trim())delete item().plan['zone'+p];else if(a.length===2&&a.every(Number.isFinite)&&a[0]>0&&a[1]>a[0])item().plan['zone'+p]=a;else return alert('请输入两个递增的正数');save();draw(p)};box.append(document.createElement('br'),btn);
+if(historyOpen && history.querySelector('details'))history.querySelector('details').open=true;
+box.querySelectorAll('.evidence details').forEach((d,i)=>{if(opened[i])d.open=true});
+alignPlots();
+let btn=document.createElement('button');btn.textContent=manual?'手动中枢 '+manual.join(' – '):'设定中枢上下沿';btn.onclick=()=>{let v=prompt('输入下沿和上沿，以空格分隔。清空后确定可移除。紫框覆盖当前图窗，自动候选单独计算。',manual?.join(' ')||'');if(v===null)return;let a=v.trim().split(/[ ,，]+/).map(Number);if(!v.trim())delete item().plan['zone'+p];else if(a.length===2&&a.every(Number.isFinite)&&a[0]>0&&a[1]>a[0])item().plan['zone'+p]=a;else return alert('请输入两个递增的正数');save();draw(p)};const actions=document.createElement('div');actions.className='chartActions';actions.append(btn);box.append(actions);
 let svg=box.querySelector('svg'),index=e=>Math.max(0,Math.min(a.length-1,Math.floor(((e.clientX-svg.getBoundingClientRect().left)/svg.clientWidth*610-10)*a.length/520)));
 svg.onmousemove=e=>{let i=index(e),b=a[i];$('tip').textContent=period[p]+' '+b.t+'　开 '+b.o+' 高 '+b.h+' 低 '+b.l+' 收 '+b.c+' 量 '+(b.v??'—')+'　DIF / DEA / 柱 '+mac[base+i].map(fmt).join(' / ')};
 svg.onclick=e=>{let b=a[index(e)];if(selectEndpoint(p,b))return;let note=prompt(b.t+'　输入判断，例如「二买确认，失效位 32.50」');if(note?.trim()){item().marks.push({p,t:b.t,note,at:new Date().toLocaleString()});save();charts();marks()}}}
 let focusContext='';
+$('penRule').value=localStorage.getItem('chan.penRule')==='new'?'new':'strict';
+$('penRule').onchange=()=>{localStorage.setItem('chan.penRule',$('penRule').value);charts()};
 function charts(){
-    const context=JSON.stringify([code,sourceName(),offset]);
+    const context=JSON.stringify([code,sourceName(),offset,$("penRule").value]);
     if (context!==focusContext) chartFocus.clear();
     focusContext=context;
     prepareSeries();

@@ -4,6 +4,7 @@ const chartFocus = new Map();
 function reviewIdentity(p,r,e) {
     const fields=[sourceName(),p,r.bars[e.i].t,e.label,e.v,
         r.bars[e.zone.i].t,e.zone.lo,e.zone.hi,r.bars[e.seen].t];
+    fields.push('rules-v2',r.mode,r.manual?'manual':'auto');
     if (e.stroke) fields.push('stroke');
     return JSON.stringify(fields);
 }
@@ -12,11 +13,7 @@ function reviewed(p,r,e) {
     const identity=reviewIdentity(p,r,e);
     return item().marks.some(mark=>{
         if (mark.p!==p || mark.t!==r.bars[e.i].t) return false;
-        if (mark.reviewId) return mark.reviewId===identity && (!offset || mark.reviewedThrough<=r.tail.t);
-        return !e.stroke && !offset && typeof mark.note==='string' &&
-            mark.note.startsWith('人工核验 · '+sourceName()+' ·') &&
-            mark.note.includes(e.label+'候选') && mark.note.includes(bandText(e.zone)) &&
-            mark.note.includes('证据截至 '+r.bars[e.seen].t);
+        return mark.reviewId===identity && mark.reviewedThrough<=r.tail.t;
     });
 }
 
@@ -184,35 +181,25 @@ function annotationDrawing(view,X,Y) {
 
 // Keep the latest candles at their normal scale. Historical marks use a second,
 // explicitly dated price chart, so an old signal never appears on today's candle.
-function visibleStrokeBand(r,base,end) {
-    const points=r.pts.filter(point=>point.i<end);
-    for (let j=points.length-1;j>=3;j--) {
-        if (points[j].i<base) break;
-        const four=points.slice(j-3,j+1);
-        const high=Math.min(...four.filter(point=>point.s>0).map(point=>point.v));
-        const low=Math.max(...four.filter(point=>point.s<0).map(point=>point.v));
-        if (high>low) return {start:four[0].i,finish:four[3].i,high,low};
-    }
-    return null;
-}
-
 function strokeOverlay(r,view,X,Y) {
-    const band=visibleStrokeBand(r,view.base,view.end);
     let background='',labels='';
-    if (band && !view.visible.some(entry=>entry.type==='zone')) {
-        const left=X(Math.max(view.base,band.start)),right=X(band.finish);
-        const top=Y(band.high),height=Y(band.low)-top;
-        background='<rect class="strokeBand" x="'+left+'" y="'+top+'" width="'+(right-left)+
-            '" height="'+height+'" fill="var(--plot-stroke)" fill-opacity=".09" stroke="var(--plot-stroke)" stroke-width="1.6" stroke-dasharray="6 4"/>';
-        labels+='<text x="9" y="14" fill="var(--mark-stroke)" font-size="14">三笔重叠参考　'+fmt(band.low)+' – '+fmt(band.high)+'</text>';
+    const shown=[];
+    for(const b of [...r.strokeBands].reverse()){
+        if(b.finish<view.base || b.finish>=view.end || b.seen>=view.end) continue;
+        if(shown.some(a=>a.lo<b.hi && b.lo<a.hi && a.start<=b.finish)) continue;
+        shown.push(b);
+        const x=X(Math.max(view.base,b.start)),y=Y(b.hi);
+        background+='<rect class="strokeBand" x="'+x+'" y="'+y+'" width="'+(X(b.finish)-x)+
+          '" height="'+(Y(b.lo)-y)+'" fill="var(--plot-stroke)" fill-opacity=".07" stroke="var(--plot-stroke)" stroke-dasharray="6 4"><title>三笔重叠 '+fmt(b.lo)+'–'+fmt(b.hi)+'</title></rect>';
     }
+    const ranges=shown.slice(0,3).map(b=>fmt(b.lo)+'–'+fmt(b.hi));
     const occupied=[];
-    for (const point of [...r.pts].reverse()) {
+    for (const point of [...r.path].reverse()) {
         if (point.i<view.base) break;
         if (point.i>=view.end || view.visible.some(e=>e.event && Math.abs(e.start-point.i)<2)) continue;
         const x=X(point.i),y=Y(point.v),top=point.s>0;
-        const text=(top?'顶 ':'底 ')+fmt(point.v);
-        const width=25+String(fmt(point.v)).length*8;
+        const text=(point.moving?'暂':'')+(top?'顶 ':'底 ')+fmt(point.v);
+        const width=(point.moving?39:25)+String(fmt(point.v)).length*8;
         const left=Math.max(5,Math.min(530-width,x-width/2));
         const labelY=top?Math.max(17,y-23):Math.min(181,y+5);
         if (occupied.some(b=>left<b.right+3 && left+width>b.left-3 && labelY<b.y+20 && labelY+20>b.y)) continue;
@@ -222,7 +209,7 @@ function strokeOverlay(r,view,X,Y) {
             '<text x="'+(left+width/2)+'" y="'+(labelY+13.5)+'" text-anchor="middle" fill="var(--mark-stroke)" font-size="13">'+text+'</text></g>';
         if (occupied.length===6) break;
     }
-    return {background,labels};
+    return {background,labels,ranges};
 }
 
 function historicalChart(p,r,entries,view,box) {
@@ -256,10 +243,10 @@ function historicalChart(p,r,entries,view,box) {
         plot+='<path d="M'+x+' '+top+'V'+bottom+'" stroke="'+color+'"/>'+
             '<path d="M'+x+' '+Y(open)+'V'+(Y(close)+(open===close ? 0.5 : 0))+'" stroke="'+color+'" stroke-width="'+Math.max(1,335/columns)+'"/>';
     }
-    const panel=document.createElement('div');
+    const panel=document.createElement('details');
     panel.className='historyChart';
     const dateY=218+annotations.bottom;
-    panel.innerHTML='<div class="historyHeading"><strong>历史中枢与买卖点</strong><small>点击标注放大对应时段</small></div>'+
+    panel.innerHTML='<summary>历史中枢与买卖点</summary><small>点击标注放大对应时段</small>'+
         '<svg aria-label="历史结构标注" viewBox="0 '+(-annotations.top)+' 610 '+(dateY+12+annotations.top)+'">'+
         plot+annotations.labels+'<g fill="var(--secondary)" font-size="13"><text x="6" y="'+dateY+'">'+esc(bars[0].t)+
         '</text><text x="528" text-anchor="end" y="'+dateY+'">'+esc(bars.at(-1).t)+'</text></g></svg>';

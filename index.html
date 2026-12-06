@@ -657,7 +657,11 @@ let req=indexedDB.open('four-period-local-v1',1);req.onupgradeneeded=()=>req.res
         setTimeout(()=>syncQuotes(),0);
     };
     if(window.pagesClient) window.pagesClient.start(connect);
-    else connect().catch(error=>{$('syncStatus').textContent=error.message});
+    else {
+        const initial=window.initialSnapshot;
+        delete window.initialSnapshot;
+        connect(initial).catch(error=>{$('syncStatus').textContent=error.message});
+    }
 
 }};
 </script></html>

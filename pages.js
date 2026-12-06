@@ -12,6 +12,7 @@ window.pagesClient = (() => {
     const form = dialog.querySelector('form');
     const message = dialog.querySelector('[role="status"]');
     const button = form.querySelector('button');
+    const keyInput = form.elements.key;
     dialog.addEventListener('cancel', event => event.preventDefault());
 
     async function discover() {
@@ -24,7 +25,10 @@ window.pagesClient = (() => {
 
     function open(text='') {
         token = undefined;
-        form.elements.key.value = '';
+        keyInput.value = '';
+        keyInput.disabled = false;
+        keyInput.closest('label').hidden = false;
+        button.textContent = '登录';
         message.textContent = text;
         if (!dialog.open) dialog.showModal();
     }
@@ -40,30 +44,62 @@ window.pagesClient = (() => {
         return response;
     }
 
-    form.onsubmit = async event => {
-        event.preventDefault();
-        button.disabled = true;
-        message.textContent = '正在连接本机后端…';
-        const key = form.elements.key.value.trim();
-        try {
+    function connectionError(error) {
+        return error.name === 'TypeError' || error.name === 'TimeoutError';
+    }
+
+    async function signIn(key) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+            message.textContent = attempt ? '连接中断，正在重试…' : '正在连接本机后端…';
             origin = await discover();
-            const response = await fetch(origin+'/pages/login', {
-                method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}),
-                credentials:'omit', redirect:'error', signal:AbortSignal.timeout(10000)
-            });
+            let response;
+            try {
+                response = await fetch(origin+'/pages/login', {
+                    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}),
+                    credentials:'omit', redirect:'error', signal:AbortSignal.timeout(20000)
+                });
+            } catch (error) {
+                if (attempt === 0 && connectionError(error)) continue;
+                throw error;
+            }
+            if (attempt === 0 && [502, 503, 504].includes(response.status)) continue;
             if (response.status === 401) throw new Error('密钥有误，请核对后重试');
             if (!response.ok) throw new Error('本机后端暂不可用，请在 Mac 上运行启动脚本');
             const session = await response.json();
             if (!/^[A-Za-z0-9_-]{43}$/.test(session.token)) throw new Error('登录响应无效');
             token = session.token;
-            form.elements.key.value = '';
+            return;
+        }
+    }
+
+    form.onsubmit = async event => {
+        event.preventDefault();
+        button.disabled = true;
+        try {
+            if (!token) {
+                try {
+                    await signIn(keyInput.value.trim());
+                } catch (error) {
+                    if (!connectionError(error)) keyInput.value = '';
+                    message.textContent = connectionError(error)
+                        ? '连接本机后端超时。请重试，或在 Mac 上检查隧道。'
+                        : error.message;
+                    return;
+                }
+            }
+            keyInput.value = '';
+            keyInput.disabled = true;
+            keyInput.closest('label').hidden = true;
+            button.textContent = '重试加载行情';
             message.textContent = '已登录，正在加载行情…';
             await connect();
             dialog.close();
         } catch (error) {
-            open(error.name==='TypeError'||error.name==='TimeoutError'
-                ? '无法连接本机后端，请在 Mac 上启动隧道后重试。'
-                : error.message);
+            if (token) {
+                message.textContent = connectionError(error)
+                    ? '密钥已验证，行情加载超时。请重试加载。'
+                    : error.message;
+            }
         } finally {
             button.disabled = false;
         }

@@ -174,7 +174,7 @@ function refreshChartData(snapshot) {
 }
 async function reloadSnapshot() {
     if (window.pagesClient) {
-        const response=await dashboardRequest('quotes',{signal:AbortSignal.timeout(35000)});
+        const response=await dashboardRequest('quotes',{signal:AbortSignal.timeout(60000)});
         if (!response.ok) throw new Error('行情读取失败，请重试');
         refreshChartData(await response.json());
         return;
@@ -536,7 +536,7 @@ let req=indexedDB.open('four-period-local-v1',1);req.onupgradeneeded=()=>req.res
         return;
     }
     window.pagesClient.start(async()=>{
-        const response=await dashboardRequest('status',{});
+        const response=await dashboardRequest('status',{signal:AbortSignal.timeout(25000)});
         if (!response.ok) throw new Error('本机行情服务未启动');
         const state=await response.json();
         await reloadSnapshot();

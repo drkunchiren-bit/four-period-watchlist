@@ -1,0 +1,525 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://*.trycloudflare.com"><title>四周期 · 走势研究</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f2f5f8;
+  --panel: #ffffff;
+  --control: #f7f9fc;
+  --dialog: #ffffff;
+  --text: #182634;
+  --muted: #536579;
+  --secondary: #405468;
+  --border: #c4cfdb;
+  --divider: #d2dce7;
+  --accent: #00685c;
+  --active-bg: #d9f3ed;
+  --active-border: #468c80;
+  --button-bg: #00796b;
+  --button-text: #ffffff;
+  --notice: #875100;
+  --danger: #a32635;
+  --plot-grid: #dce4ed;
+  --plot-zero: #9bacbf;
+  --plot-up: #cc3848;
+  --plot-down: #007e64;
+  --plot-stroke: #9a6400;
+  --plot-segment: #117888;
+  --plot-dif: #425471;
+  --mark-paper: #f9fbfd;
+  --mark-hover: #e9f0f8;
+  --mark-zone: #185d9c;
+  --mark-manual: #6d46ae;
+  --mark-buy: #a02536;
+  --mark-sell: #006b54;
+  --mark-invalid: #556476;
+  --mark-stroke: #815300;
+}
+@media (prefers-color-scheme: dark) {
+ :root {
+  color-scheme: dark;
+  --page: #10171f;
+  --panel: #18222d;
+  --control: #17222e;
+  --dialog: #192631;
+  --text: #e7edf4;
+  --muted: #a4b6c8;
+  --secondary: #bfd0e2;
+  --border: #394957;
+  --divider: #344253;
+  --accent: #80ddcb;
+  --active-bg: #183938;
+  --active-border: #62d7c6;
+  --button-bg: #78dfca;
+  --button-text: #0c2420;
+  --notice: #ffce82;
+  --danger: #ff928c;
+  --plot-grid: #344453;
+  --plot-zero: #455463;
+  --plot-up: #ff7977;
+  --plot-down: #41cfad;
+  --plot-stroke: #d2a455;
+  --plot-segment: #72e4ee;
+  --plot-dif: #d4e1f5;
+  --mark-paper: #101923;
+  --mark-hover: #273548;
+  --mark-zone: #82beff;
+  --mark-manual: #c7a4ff;
+  --mark-buy: #ff8585;
+  --mark-sell: #53d8b5;
+  --mark-invalid: #abb6c4;
+  --mark-stroke: #ffdc94;
+ }
+}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:14px/1.65 system-ui}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding:17px 3%;border-bottom:1px solid var(--divider)}b{font-size:19px}small,summary,.muted{color:var(--muted)}button,input,select,textarea{font:inherit;color:inherit;background:var(--control);border:1px solid var(--border);padding:7px 11px;border-radius:6px;max-width:100%}button,summary,select{cursor:pointer}button:hover,.on{border-color:var(--active-border);background:var(--active-bg);color:var(--accent)}.primary{background:var(--button-bg);color:var(--button-text);font-weight:650}main{display:grid;grid-template-columns:205px minmax(0,1fr);max-width:1650px;margin:auto}aside{padding:18px 12px;max-height:92vh;overflow:auto}aside button{width:100%;text-align:left;margin-top:5px;border-color:transparent}aside small{display:block}article{padding:20px;min-width:0}section,details{background:var(--panel);border:1px solid var(--divider);border-radius:9px;padding:15px;margin:12px 0}h2,h3,p{margin:5px 0 10px}h2{font-size:25px}h3{font-size:16px}strong,summary{color:var(--accent)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid section{margin:0}svg{width:100%;display:block;touch-action:pan-y}label{display:inline-grid;gap:4px;color:var(--secondary)}textarea{width:100%}#msg{color:var(--notice);white-space:pre-wrap}#list{margin-top:8px}.push{margin-left:auto}.empty{padding:40px 8px;text-align:center;color:var(--muted);border-block:1px dashed var(--border);margin:10px 0}#tip{min-height:24px;color:var(--notice)}input[type=number]{width:120px}@media(max-width:1080px){.grid{grid-template-columns:1fr}}@media(max-width:720px){main{display:block}aside{max-height:170px}article{padding:10px}}
+
+aside{width:100%;padding:15px 10px}
+aside input{width:100%;margin:3px 0}
+aside .stock{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:3px}
+.stock .remove{text-align:center;padding:0;color:var(--muted);background:transparent;font-size:20px}
+.stock .remove:hover{color:var(--danger);border-color:var(--danger)}
+.stock button{overflow-wrap:anywhere}
+#addForm{padding:10px;margin:8px 0}
+#addForm button{text-align:center}
+#watchMessage{color:var(--notice);overflow-wrap:anywhere}
+button:disabled{opacity:.6;cursor:wait}
+@media(max-width:720px){aside{max-height:340px}}
+.evidence{margin:10px 0;line-height:1.7;overflow-wrap:anywhere}.evidence details{padding:8px 0;border:0;border-top:1px solid var(--divider);border-radius:0;margin:5px 0}.evidence details div{margin:5px 0;color:var(--secondary)}#joint{border-left:3px solid var(--accent)}#joint button{margin-top:10px}#joint div:nth-child(6){color:var(--notice);margin-top:8px}
+dialog{max-width:min(520px,92vw);background:var(--dialog);color:var(--text);border:1px solid var(--border);border-radius:12px}dialog::backdrop{background:#0009}dialog label{width:100%}dialog .check{display:block}.annotationMenu{margin:8px 0}.annotationMenu select{flex:1;min-width:0}.annotationInfo{font-size:13px;color:var(--secondary);margin:6px 0;line-height:1.7}.annotationInfo button{padding:3px 9px}.chartLabel{cursor:pointer}.chartLabel:hover rect,.chartLabel:focus rect{stroke-width:2.5;fill:var(--mark-hover)}.chartLabel:focus{outline:none}
+.outsideMarks{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-height:122px;overflow:auto}.outsideMarks button{font-size:12px;padding:4px 8px}.historyChart{border-top:1px solid var(--divider);margin-top:10px;padding:12px 0 2px}.historyHeading{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.historyChart [data-pointer]{cursor:pointer}.chartState{margin:5px 0;color:var(--secondary);font-size:13px}</style>
+<header><b>四周期 <span style="color:var(--accent)">/</span> 走势研究</b><small>富途 OpenD · 本地快照</small><small id="coverage"></small><button class="primary" id="sync">一键更新行情</button><progress hidden id="syncProgress" style="width:110px;accent-color:var(--button-bg)"></progress><span role="status" id="syncStatus"></span><button class=push id=backup>备份手动数据和笔记</button><button id=restore>恢复备份</button><input hidden type=file id=json accept=".json"></header>
+<main><aside><b>自选 · <span id="watchCount"></span> / <span id="watchLimit">—</span></b><div><small id="quotaInfo"></small></div>
+<details id="addForm"><summary>＋ 添加自选</summary>
+<form id="addStock"><input required id="ticker" maxlength="16" placeholder="代码，如 601138" aria-label="证券代码" autocomplete="off">
+<input id="stockName" maxlength="40" placeholder="名称可留空" aria-label="证券名称">
+<small>留空由 OpenD 查询名称。支持沪深股票、ETF 和原有沪金主连。</small>
+<button class="primary" id="addButton">加入自选</button></form></details>
+<div role="status" id="watchMessage"></div><p><input id=q placeholder="搜索名称或代码"></p><div id=list></div></aside><article>
+<div class=row><h2 id=title></h2><small id=status></small></div>
+<section><nav><label>行情来源<select id="source"><option value="futu">富途 OpenD · 前复权</option><option value="manual">手动导入</option></select></label><button id="reload">重新载入快照</button><span id="fresh"></span></nav>
+<p id="quoteInfo"></p><small>登录 OpenD 后，点击顶部「一键更新行情」即可更新全部沪深自选股。电脑重启后，双击同目录的「启动看盘.command」打开网页。合成成交量按 15 分钟逐根相加，可能与富途独立日线、周线有差异。当前小时、当天和本周的合成线可能仍在形成。</small>
+<details id="manual"><summary>从本地文件导入行情</summary><nav><select id=tf><option value="3">15 分钟</option><option value="2">60 分钟</option><option value="1">日线</option><option value="0">周线</option></select><select id=stamp><option value="0">收盘时间戳</option><option value="1">开盘时间戳</option></select><button class=primary id=load>导入本地行情</button><input hidden multiple type=file id=files accept=".csv,.txt,.tsv"><button id=sample>下载格式模板</button></nav>
+<p id=msg role=status></p><details open><summary>首次使用 · 行情格式与合成规则</summary>选择周期后导入 CSV / TSV，可多选同周期文件。列名支持中文或英文。日期时间（如 2026-12-01 09:45）、开盘、最高、最低、收盘必填，成交量可选。代码列可混合多个标的，省略时归入当前标的。沪金保留原时间戳。仅导入已收盘数据，使用同一复权口径和交易所当地时间。重复时间以新数据覆盖。<br>A 股及 ETF 可仅导入 15 分钟数据，按午休分段合成 60 分钟、日线、周线。更高周期优先使用独立导入的数据，留意各图截止时间。缺失时段及最后一周可能不完整。沪金请分别导入四周期。数据保存在当前浏览器，请定期备份手动数据和笔记。</details></details></section>
+<nav><b>多周期联读</b><button id=less>放大</button><button id=more>缩小</button><button id=prev>回看</button><button id=next>前进</button><button id=latest>最新</button><small id=range></small></nav>
+<section id="joint"></section><small>金色顶底为候选笔端点，虚线框为三笔重叠参考。蓝框标出中枢候选的上沿 ZG 和下沿 ZD，紫框为手动中枢。红色向上箭头标买点，绿色向下箭头标卖点，灰色表示后续越过参考位。带「笔级」的标签按已稳定的笔筛选，需核对次级别走势。点击标签查看证据时间。金线为候选笔，青线为候选线段或人工分解。</small><div id=tip>移动查看行情，点击 K 线记录判断</div><div class=grid id=charts></div>
+<section><h3>交易判断 · 同一标的的两种来源共用笔记和价位，切换时核对复权口径</h3><div id=choices class=row></div><p id=verdict></p><div class=row id=prices></div><p id=risk></p><textarea id=notes rows=3 placeholder="记录中枢边界、计划仓位、加减仓条件和退出依据"></textarea><small id=saved></small></section>
+<section><h3>图上标记与复盘</h3><div id=marks></div></section>
+<details><summary>判读手册 · 信号定义与退出纪律</summary>
+<p>① 环境与选股。手动评估大盘和板块，排除流动性不足或重大事件风险。周线看同向中枢是否抬升、下移或重叠。初版仅研究顺势做多。</p>
+<p>② 日线画最近中枢与前高，判断剩余空间。60 分钟等回调到支撑并止跌。周线向下、位置不清或压力过近时等待。各图周期仅是观察窗口，不自动等同于缠论递归级别。</p>
+<p>③ 依据项目 Chanlun 技能及《教你炒股票》108 课。第 62、65、67、71、81 课用于处理包含、分型、笔和线段。采用较保守的笔间距，合并后两分型之间至少留一根独立 K 线。末笔可变化。线段按反向笔组成特征序列，有缺口时继续检查反向分型。若未形成合法分段就越过起点，从反向极值重新起算，仅展示最近连续分解。复杂分界、样本起点和多义分解需要人工核图。</p>
+<p>④ 第 17–20、33、53、77 课用于中枢。自动线段只提供重叠候选。展开图下「人工核验次级别走势」，可用同级子走势端点重新计算。前三段共同范围固定为 ZD 至 ZG，后续比较区间及波动范围。边界相等须复核。紫色手动画线仅作价格参照。</p>
+<p>第 21、24、27、29、37、101 课用于一、二类点。先核实同级趋势及末端新极值，再对比进入和离开的同向 MACD 柱面积与 DIF 极值。两项减弱是网页的保守筛选条件。盘整背驰单列。二类候选追溯到一类候选后的首次反向走势及回抽，越过原极值时复核弱势分支。三类候选要求离开后首次回试守住相应边界。二、三类可重合。第 53 课后附讨论仅供辨析。</p>
+<p>第 44、61、86–102 课用于区间套和小转大。逐级核实末端、所属中枢和回抽。小级别预警后，观察主级别延续条件是否失效，再判断结构改变。板块、大盘及基本面由你另行核验。各图独立分解，复杂递归级别需人工确认。</p>
+<p>合成周期按沪深常规收盘时刻处理，节假日缩短周保守等待下一周，停牌和数据缺口需核对。手动独立周期请导入完整已收盘数据。回看按最细窗口截断，后续行情可能修改端点。证据日期是当前分解所用数据的截止日期，历史标记不能直接用作成交时刻。</p>
+<p>⑤ 下单前写明失效位、第一压力和风险预算。浮亏不摊平。15 分钟顶背驰先观察，反弹失败考虑减仓，60 分钟关键支撑失守或触及计划止损按可成交条件退出，禁止临时放宽止损。普通 A 股注意当日新仓卖出限制、跳空和跌停。沪金主连仅作观察，实际合约另算乘数与保证金。</p>
+<p>⑥ 每周按买点类型复盘实际成交、费用、最大回撤和每笔盈亏相对计划风险的倍数。用当时可见数据逐根验证，再做样本外检验。规则未经收益验证。</p></details>
+</article></main><script src="chanlun.js?v=3"></script><script src="联读.js?v=3"></script><script src="图表标注.js?v=4"></script><script src="pages.js"></script><script>
+const onlineDashboard = true;
+const stocks=window.watchlist || [],$=id=>document.getElementById(id),period=['周线 · 方向','日线 · 区间','60 分钟 · 位置','15 分钟 · 触发'],esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=x=>+x.toFixed(4),gold=()=>code==='au9999';
+let code=stocks[0]?.[0] || '',db,data={},count=72,offset=0,series=[],active=0;
+let quotes = window.futuQuotes || {};
+const quoteSource = document.getElementById('source');
+function showQuota(value) {
+    if (value) window.historyQuota = value;
+    const quota = window.historyQuota || {};
+    $('watchLimit').textContent = quota.total ?? '—';
+    const info = $('quotaInfo');
+    if (quota.total == null) {
+        info.textContent = '登录 OpenD 获取额度';
+        return;
+    }
+    const label = quota.stale || Date.now()/1000 - quota.checked > 60 ? '上次查询' : '富途历史行情';
+    info.textContent = label + ' · 已用 ' + quota.used + '，剩余 ' + quota.remaining;
+    info.title = '名单上限跟随富途历史行情总额度。沪金占一个自选位置。移除股票后，富途近 30 天的历史额度仍按账户记录计算。';
+}
+showQuota();
+function showCoverage() {
+$('watchCount').textContent = stocks.length;
+const eligible = stocks.filter(([symbol]) => /^(SH|SZ)/.test(symbol));
+const available = eligible.filter(([symbol]) => quotes[symbol]?.rows?.length);
+const failed = eligible.filter(([symbol]) => quotes[symbol]?.error);
+$('coverage').textContent = '沪深已缓存 ' + available.length + ' / ' + eligible.length +
+    (failed.length ? ' · 更新失败 ' + failed.length : '');
+}
+showCoverage();
+function usingFutu() {
+    return quoteSource.value === 'futu';
+}
+function refreshSource() {
+    const snapshot = quotes[code];
+    quoteSource.options[0].disabled = gold();
+    quoteSource.value = gold() ? 'manual' : (item().source || (snapshot?.rows?.length ? 'futu' : 'manual'));
+    $('manual').open = !usingFutu();
+    $('fresh').textContent = usingFutu() && snapshot?.updated ? '获取于 ' + snapshot.updated : '';
+    const last = snapshot?.rows?.at(-1);
+    const summary = last ? '15 分钟截止 ' + last[0] + ' · ' + snapshot.rows.length + ' 根 · 按收盘时间合成其余周期' : '暂无富途快照';
+    $('quoteInfo').textContent = gold() ? '沪金主连使用手动行情。' :
+        (usingFutu() ? summary : '当前展示手动数据，可切换来源。') +
+        (snapshot?.error ? '　最近更新失败，' + snapshot.error : '');
+}
+quoteSource.onchange = () => {
+    item().source = quoteSource.value;
+    offset = 0;
+    save();
+    render();
+};
+function refreshChartData(snapshot) {
+    quotes = snapshot;
+    showCoverage();
+    if (db && code) {
+        refreshSource();
+        list();
+        charts();
+    }
+}
+async function reloadSnapshot() {
+    if (window.pagesClient) {
+        const response=await dashboardRequest('quotes',{signal:AbortSignal.timeout(35000)});
+        if (!response.ok) throw new Error('行情读取失败，请重试');
+        refreshChartData(await response.json());
+        return;
+    }
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = '富途行情.js?v=' + Date.now();
+        script.onload = () => {
+            script.remove();
+            refreshChartData(window.futuQuotes);
+            resolve();
+        };
+        script.onerror = () => {
+            script.remove();
+            reject(new Error('无法读取富途行情.js，请检查同目录的行情文件'));
+        };
+        document.head.append(script);
+    });
+}
+$('reload').onclick = () => reloadSnapshot().catch(error => $('syncStatus').textContent = error.message);
+
+async function dashboardRequest(route, options) {
+    if (window.pagesClient) return window.pagesClient.request(route, options);
+    const {method='GET', headers={}, ...rest}=options;
+    const base=onlineDashboard ? '/api/' : 'http://127.0.0.1:18746/';
+    const access=onlineDashboard ? {'X-Watchlist-Action':'1'} : {'X-Watchlist':window.watchlistKey || ''};
+    const response=await fetch(base+route,{method,headers:{...headers,...access},...rest});
+    if (onlineDashboard && response.status===401) location.assign('/login');
+    return response;
+}
+if (onlineDashboard) {
+    const logout=document.createElement('button');
+    logout.textContent='退出登录';
+    logout.onclick=async()=>{
+        try {
+            if (window.pagesClient) {
+                window.pagesClient.logout().catch(()=>{});
+                return;
+            }
+            const result=await dashboardRequest('logout',{method:'POST'});
+            if (result.ok) location.assign('/login');
+        } catch (_) {
+            $('syncStatus').textContent='退出失败，请重试。';
+        }
+    };
+    document.querySelector('header').append(logout);
+}
+let timer;
+let lastFinished = 0;
+let requestPending = false;
+async function syncQuotes(start = false) {
+    if (requestPending) return;
+    requestPending = true;
+    clearTimeout(timer);
+    const button = $('sync');
+    const progress = $('syncProgress');
+    const status = $('syncStatus');
+    button.disabled = true;
+    let busy = false;
+    try {
+        const response = await dashboardRequest(start ? 'update' : 'status', {
+            method: start ? 'POST' : 'GET',
+            cache: 'no-store',
+            signal: AbortSignal.timeout(6000)
+        });
+        if (!response.ok) throw new Error('连接已变更');
+        const state = await response.json();
+        showQuota(state.quota);
+        if (state.stocks) applyWatchlist(state.stocks);
+        busy = state.running;
+        status.textContent = state.message;
+        status.style.color = state.error ? 'var(--notice)' : 'var(--accent)';
+        progress.hidden = !busy;
+        progress.max = state.total || 1;
+        progress.value = state.done || 0;
+        if (!busy && state.finished && state.finished !== lastFinished) {
+            try {
+                await reloadSnapshot();
+                lastFinished = state.finished;
+            } catch (error) {
+                status.textContent += ' · ' + error.message;
+                status.style.color = 'var(--notice)';
+            }
+        }
+        if (busy) timer = setTimeout(() => syncQuotes(), 1300);
+    } catch (error) {
+        progress.hidden = true;
+        status.style.color = 'var(--notice)';
+        status.textContent = onlineDashboard ? '行情服务暂不可用，请稍后重试。' : '请双击「启动看盘.command」并刷新网页。如浏览器询问，请允许本机连接。';
+    } finally {
+        requestPending = false;
+        button.disabled = busy;
+        button.textContent = busy ? '更新中…' : '一键更新行情';
+    }
+}
+$('sync').onclick = () => syncQuotes(true);
+function item(){return data[code]??={bars:[[],[],[],[]],plan:{},marks:[]}}
+let pendingWrites=0;
+function save(){
+    $('saved').textContent='保存中';
+    const tx=db.transaction('s','readwrite');
+    tx.objectStore('s').put(data,'all');
+    pendingWrites++;
+    tx.oncomplete=()=>{
+        pendingWrites--;
+        if (!pendingWrites) $('saved').textContent='已保存在本机浏览器';
+    };
+    tx.onabort=()=>{
+        pendingWrites--;
+        $('saved').textContent='保存失败，请备份手动数据和笔记';
+    };
+    tx.commit?.();
+}
+window.addEventListener('beforeunload',event=>{
+    if (pendingWrites) {
+        event.preventDefault();
+        event.returnValue='';
+    }
+});
+function download(name,s){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('sample').onclick=()=>download('行情模板.csv','\ufeff代码,日期时间,开盘,最高,最低,收盘,成交量\r\n');
+$('backup').onclick=()=>download('四周期备份.json',JSON.stringify(data));
+$('restore').onclick=()=>$('json').click();
+$('json').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!d||Array.isArray(d)||typeof d!='object')throw Error('格式错误');for(let [k,v] of Object.entries(d))if(!/^(?:(?:SH|SZ)\d{6}|au9999)$/.test(k)||v.bars?.length!==4||!v.bars.every(a=>Array.isArray(a)&&a.every(b=>typeof b.t==='string'&&[b.o,b.h,b.l,b.c].every(Number.isFinite)))||!Array.isArray(v.marks)||!v.plan)throw Error('备份格式不符');if(confirm('用备份替换浏览器中的全部记录？')){data=d;save();render()}}catch(x){alert(x.message)}e.target.value=''};
+function applyWatchlist(rows, selected) {
+    if (!selected && JSON.stringify(rows) === JSON.stringify(stocks)) return;
+    const previousIndex = stocks.findIndex(([key]) => key === code);
+    stocks.splice(0, stocks.length, ...rows);
+    const candidate = selected || code;
+    const next = stocks.some(([key]) => key === candidate)
+        ? candidate : stocks[Math.max(0, Math.min(previousIndex, stocks.length - 1))]?.[0] || '';
+    if (next !== code) offset = 0;
+    code = next;
+    showCoverage();
+    if (db) render();
+}
+
+let editing = false;
+async function editWatchlist(action, symbol, name = '') {
+    if (editing || requestPending || $('sync').disabled) {
+        $('watchMessage').textContent = '请等当前操作结束后再编辑';
+        return;
+    }
+    editing = true;
+    $('sync').disabled = true;
+    $('addButton').disabled = true;
+    $('watchMessage').textContent = '正在保存…';
+    try {
+        const response = await dashboardRequest('watchlist', {
+            method: 'POST',
+            body: JSON.stringify({action, code: symbol, name}),
+            signal: AbortSignal.timeout(15000)
+        });
+        const result = await response.json();
+        showQuota(result.quota);
+        if (!response.ok) {
+            $('watchMessage').textContent = result.message || '请刷新页面，或双击启动看盘.command';
+            return;
+        }
+        $('q').value = '';
+        if (action === 'add') $('addStock').reset();
+        applyWatchlist(result.stocks, action === 'add' ? result.code : undefined);
+        $('watchMessage').textContent = action === 'add' ? '已加入，点击顶部更新行情' : '已移除，复盘记录已保留';
+        $('syncStatus').textContent = '下次更新按当前名单获取行情';
+        if (action === 'add') {
+            $('addForm').open = false;
+            document.querySelector('#list .on')?.scrollIntoView({block:'nearest'});
+        }
+    } catch (error) {
+        $('watchMessage').textContent = '请双击启动看盘.command 并刷新核对名单';
+    } finally {
+        editing = false;
+        $('sync').disabled = false;
+        $('addButton').disabled = false;
+    }
+}
+
+$('addStock').onsubmit = event => {
+    event.preventDefault();
+    editWatchlist('add', $('ticker').value, $('stockName').value);
+};
+function list() {
+    const query = $('q').value.toLowerCase().replaceAll('.', '').trim();
+    $('list').replaceChildren();
+    for (const [key, name] of stocks) {
+        if (!(key + name).toLowerCase().includes(query)) continue;
+        const row = document.createElement('div');
+        row.className = 'stock';
+        const choose = document.createElement('button');
+        choose.dataset.k = key;
+        choose.className = key === code ? 'on' : '';
+        choose.textContent = name;
+        const detail = document.createElement('small');
+        const quote = quotes[key];
+        let label = key === 'au9999' ? '手动行情' : '待更新';
+        if (data[key]?.bars.some(bars => bars.length)) label = '已导入';
+        if (quote?.rows?.length) label = quote.rows.at(-1)[0].slice(5,10);
+        if (quote?.error) label = quote.error.includes('额度不足') ? '额度不足' : '更新失败';
+        detail.textContent = key + ' · ' + label;
+        choose.append(detail);
+        choose.onclick = () => {
+            code = key;
+            offset = 0;
+            $('msg').textContent = '';
+            render();
+        };
+        const remove = document.createElement('button');
+        remove.className = 'remove';
+        remove.textContent = '×';
+        remove.title = '移除' + name;
+        remove.setAttribute('aria-label', remove.title);
+        remove.onclick = () => {
+            if (confirm('从自选移除 ' + name + '（' + key + '）？复盘记录会保留。')) {
+                editWatchlist('remove', key);
+            }
+        };
+        row.append(choose, remove);
+        $('list').append(row);
+    }
+    if (!$('list').childElementCount) $('list').textContent = stocks.length ? '没有匹配结果' : '点击上方添加自选';
+}
+$('q').oninput = list;
+function parse(s,p,start,selected,out){
+let rows=s.trim().split(/[\r\n]+/),split=r=>r.split(/\t|,|，/).map(x=>x.trim().replace(/^"|"$/g,'').toLowerCase()),head=split(rows.shift()),idx=str=>head.findIndex(x=>str.split('|').includes(x)),id=idx('代码|证券代码|code|symbol|ticker'),dt=idx('日期时间|时间戳|日期|datetime|date|timestamp|交易日期'),tm=idx('时间|time'),cols=['开盘|开盘价|open','最高|最高价|high','最低|最低价|low','收盘|收盘价|close','成交量|volume|vol'].map(idx);
+if(dt<0&&tm>=0){dt=tm;tm=-1}if(dt<0||cols.slice(0,4).includes(-1))throw Error('缺少日期或开高低收列，请参考模板');
+rows.forEach((r,i)=>{if(!r.trim())return;let a=split(r),raw=id<0?selected:a[id],norm=x=>x.toLowerCase().replace(/sh|sz|\./g,''),k=stocks.find(([x])=>x.toLowerCase()===raw?.toLowerCase()||norm(x)===norm(raw||'').padStart(6,'0'))?.[0];
+let bad=()=>{throw Error('第 '+(i+2)+' 行代码、日期、时段或价格无效')};if(!k)bad();
+let m=(a[dt]+(tm>=0?' '+a[tm]:'')).match(/^(\d{4})[-\/]?(\d{2})[-\/]?(\d{2})(?:[ t](\d{1,2}):?(\d\d)(?::00)?)?$/);if(!m||p>=2&&!m[4])bad();let day=m.slice(1,4).join('-'),min=+m[4]*60+ +m[5];if(!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day)bad();
+let t=day;if(p>=2){if(+m[4]>23||+m[5]>59)bad();if(start&&k!=='au9999')min+=p===3?15:60;if(k!=='au9999'&&(!((min>570&&min<=690)||(min>780&&min<=900))||(min-(min<=690?570:780))%(p===3?15:60)))bad();t+=' '+String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')}
+let [o,h,l,c,v]=cols.map(j=>a[j]?Number(a[j]):null);if(![o,h,l,c].every(x=>Number.isFinite(x)&&x>0)||h<Math.max(o,c)||l>Math.min(o,c)||v!==null&&(!Number.isFinite(v)||v<0))bad();(out[k]??=[]).push({t,o,h,l,c,v})})}
+$('load').onclick=()=>$('files').click();
+$('files').onchange=async e=>{let out={},p=+$('tf').value,start=+$('stamp').value,selected=code;try{for(let f of e.target.files){let b=await f.arrayBuffer(),s=new TextDecoder().decode(b);if(s.includes('�'))s=new TextDecoder('gb18030').decode(b);parse(s,p,start,selected,out)}if(!Object.keys(out).length)throw Error('没有行情行');for(let [k,a] of Object.entries(out)){let d=data[k]??={bars:[[],[],[],[]],plan:{},marks:[]};d.source="manual";d.bars[p]=[...new Map([...d.bars[p],...a].map(b=>[b.t,b])).values()].sort((a,b)=>a.t.localeCompare(b.t))}code=Object.keys(out)[0];offset=0;save();render();$('msg').textContent='已读取 '+Object.keys(out).length+' 个标的，共 '+Object.values(out).flat().length+' 行。请核对截止时间。'}catch(x){$('msg').textContent='导入失败 · '+x.message}e.target.value=''};
+function agg(a,p){let map=new Map;for(let b of a){let d=b.t.slice(0,10),key=d;if(p===0){let z=new Date(d);z.setUTCDate(z.getUTCDate()-(z.getUTCDay()+6)%7);key=z.toISOString().slice(0,10)}if(p===2){let n=+b.t.slice(11,13)*60+ +b.t.slice(14);key+=['A','B','C','D'][n<=630?0:n<=690?1:n<=840?2:3]}
+let x=map.get(key),t=p===2?b.t:d;if(!x)map.set(key,{...b,t});else Object.assign(x,{t,h:Math.max(x.h,b.h),l:Math.min(x.l,b.l),c:b.c,v:x.v==null||b.v==null?null:x.v+b.v})}return [...map.values()]}
+function draw(p){
+const all=series[p],r=readings[p],entries=chartAnnotations(p,r);
+const view=chartWindow(p,r,entries),{base,end}=view;
+const a=all.slice(base,end),box=$('g'+p),auto=usingFutu()?p!==3:!item().bars[p].length;
+const identity=code+'-'+sourceName();
+const same=box.dataset.identity===identity;
+const previousMode=same?$('mode'+p):null;
+const editorOpen=previousMode?.parentElement.open;
+const evidenceOpen=same && box.querySelector('.evidence details')?.open;
+box.dataset.identity=identity;
+box.innerHTML='<h3>'+period[p]+'</h3>';if(!a.length){box.innerHTML+='<div class=empty>当前截止时间没有可用行情</div>';return}
+const bands=view.visible.filter(x=>x.type==='zone');
+let {mac}=r,last=a.at(-1),hi=Math.max(...a.map(b=>b.h),...bands.map(z=>z.high)),lo=Math.min(...a.map(b=>b.l),...bands.map(z=>z.low)),span=hi-lo||1,X=i=>10+(i-base+.5)*520/a.length,Y=v=>30+150*(hi-v)/span,M=Math.max(.000001,...mac.slice(base).flat().map(Math.abs)),my=v=>244-28*v/M,red='var(--plot-up)',green='var(--plot-down)',golden='var(--plot-stroke)',line=(x,y,u,v,c,w=1)=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'" stroke-width="'+w+'"/>',txt=(x,y,t,c='var(--muted)')=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="13">'+esc(t)+'</text>',s='';
+for(let i=0;i<=4;i++){let v=lo+span*i/4;s+=line(5,Y(v),530,Y(v),'var(--plot-grid)')+txt(535,Y(v)+4,fmt(v))}
+const manual=item().plan['zone'+p];
+const annotation=annotationDrawing(view,X,Y);
+const strokes=strokeOverlay(r,view,X,Y);
+s+=strokes.background+annotation.bands;
+let oscillator=line(5,244,530,244,'var(--plot-zero)')+txt(535,247,'MACD');
+a.forEach((bar,i)=>{
+    const j=base+i,x=X(j),color=bar.c>=bar.o?red:green,width=Math.max(1,340/a.length),m=mac[j];
+    s+=line(x,Y(bar.h),x,Y(bar.l),color)+line(x,Y(bar.o),x,Y(bar.c)+(bar.o===bar.c?1:0),color,width);
+    oscillator+=line(x,244,x,my(m[2]),m[2]>=0?red:green,width);
+    if(i)for(let n=0;n<2;n++)oscillator+=line(X(j-1),my(mac[j-1][n]),x,my(m[n]),n?golden:'var(--plot-dif)');
+});
+s+='<defs><clipPath id="clip'+p+'"><rect x="5" y="5" width="525" height="196"/></clipPath></defs><g clip-path="url(#clip'+p+')">';
+for(const [points,color,width] of [[r.pts,'var(--plot-stroke)',1.2],[r.basis,'var(--plot-segment)',2.3]]){
+    for(let j=1;j<points.length;j++){
+        const first=points[j-1],second=points[j];
+        if(second.i<base || first.i>=end)continue;
+        s+=line(X(first.i),Y(first.v),X(second.i),Y(second.v),color,width);
+    }
+}
+s+='</g>';
+for(const mark of item().marks.filter(m=>m.p===p)){
+    const i=a.findIndex(b=>b.t===mark.t);
+    if(i>=0)s+=txt(X(base+i)-7,Y(a[i].h)-1,'◆','var(--mark-manual)');
+}
+s+=strokes.labels+annotation.labels+'<g transform="translate(0 '+annotation.bottom+')">'+oscillator+
+    txt(5,296,a[0].t)+txt(382,296,last.t)+'</g>';
+const height=302+annotation.top+annotation.bottom;
+box.innerHTML+='<small>'+(auto?'合成':usingFutu()?'富途 · 前复权':'手动导入')+
+    (view.selected?' · 标记定位':'')+' · 图末 '+esc(last.t)+' · 收 '+last.c+
+    ' · 分析截至 '+esc(all.at(-1).t)+'</small><svg viewBox="0 '+(-annotation.top)+' 610 '+height+'">'+s+'</svg>';
+annotationMenu(p,r,entries,view,box);
+historicalChart(p,r,entries,view,box);
+const state=document.createElement('div');
+state.className='chartState';
+const visibleZones=view.visible.filter(e=>e.type==='zone').length;
+const visibleSignals=view.visible.filter(e=>e.type==='signal');
+const signals=entries.filter(e=>e.type==='signal');
+const offscreen=signals.length-visibleSignals.length;
+state.textContent=(view.selected?'定位区间':'最新图窗')+' · '+(visibleZones?visibleZones+' 个中枢标记':'暂无中枢标记')+
+    ' · '+(visibleSignals.length?visibleSignals.length+' 个买卖点标记':'此图窗暂无买卖点')+
+    (offscreen?(view.selected?'，其他标记见上方列表':'，另有 '+offscreen+' 个见下方历史图'):'');
+if (!signals.length) state.textContent+=' · 当前数据暂无符合条件的信号';
+box.querySelector('svg').before(state);
+evidencePanel(p,box);
+if(previousMode){
+    $('mode'+p).value=previousMode.value;
+    $('mode'+p).parentElement.open=editorOpen;
+}
+if(evidenceOpen)box.querySelector('.evidence details').open=true;
+let btn=document.createElement('button');btn.textContent=manual?'手动中枢 '+manual.join(' – '):'设定中枢上下沿';btn.onclick=()=>{let v=prompt('输入下沿和上沿，以空格分隔。清空后确定可移除。紫框覆盖当前图窗，自动候选单独计算。',manual?.join(' ')||'');if(v===null)return;let a=v.trim().split(/[ ,，]+/).map(Number);if(!v.trim())delete item().plan['zone'+p];else if(a.length===2&&a.every(Number.isFinite)&&a[0]>0&&a[1]>a[0])item().plan['zone'+p]=a;else return alert('请输入两个递增的正数');save();draw(p)};box.append(document.createElement('br'),btn);
+let svg=box.querySelector('svg'),index=e=>Math.max(0,Math.min(a.length-1,Math.floor(((e.clientX-svg.getBoundingClientRect().left)/svg.clientWidth*610-10)*a.length/520)));
+svg.onmousemove=e=>{let i=index(e),b=a[i];$('tip').textContent=period[p]+' '+b.t+'　开 '+b.o+' 高 '+b.h+' 低 '+b.l+' 收 '+b.c+' 量 '+(b.v??'—')+'　DIF / DEA / 柱 '+mac[base+i].map(fmt).join(' / ')};
+svg.onclick=e=>{let b=a[index(e)];if(selectEndpoint(p,b))return;let note=prompt(b.t+'　输入判断，例如「二买确认，失效位 32.50」');if(note?.trim()){item().marks.push({p,t:b.t,note,at:new Date().toLocaleString()});save();charts();marks()}}}
+let focusContext='';
+function charts(){
+    const context=JSON.stringify([code,sourceName(),offset]);
+    if (context!==focusContext) chartFocus.clear();
+    focusContext=context;
+    prepareSeries();
+    for(let p=0;p<4;p++) draw(p);
+    jointReview();
+}
+$('charts').innerHTML=period.map((_,i)=>'<section id=g'+i+'></section>').join('');
+for(let [id,fn] of Object.entries({less:()=>count=Math.max(18,count/2),more:()=>count=Math.min(288,count*2),prev:()=>offset=Math.min(Math.max(0,anchorBars.length-1),offset+Math.floor(count/2)),next:()=>offset=Math.max(0,offset-Math.floor(count/2)),latest:()=>{offset=0;chartFocus.clear()}}))$(id).onclick=()=>{fn();charts()};
+function marks(){$('marks').innerHTML=item().marks.map((m,i)=>'<p>'+esc(period[m.p])+'　'+esc(m.t)+'　<strong>'+esc(m.note)+'</strong> <small>记录于 '+esc(m.at)+'</small> <button data-i="'+i+'">删除</button></p>').join('')||'点击图中 K 线添加判断。可在联读区保存当时的判断。'}
+$('marks').onclick=e=>{if(e.target.dataset.i!=null&&confirm('删除这条标记？')){item().marks.splice(+e.target.dataset.i,1);save();marks();charts()}};
+let opts=['环境|未评估|允许|谨慎|回避','周线|待判|上行|震荡|下行','日线|待判|支撑附近|突破回试|中枢内部|压力附近','60 分钟|待判|止跌确认|回调中|破位','15 分钟|等待|一买观察|二买确认|三买确认|一卖预警|二卖确认|三卖确认'];
+$('choices').innerHTML=opts.map((s,i)=>{let [n,...v]=s.split('|');return '<label>'+n+'<select id=f'+i+'>'+v.map(x=>'<option>'+x+'</option>').join('')+'</select></label>'}).join('');
+$('prices').innerHTML=['计划入场','失效位','第一目标','风险预算（元）'].map((s,i)=>'<label>'+s+'<input type=number min=0 step=any id=f'+(5+i)+'></label>').join('');
+function evaluate(){let [env,w,d,h,m]=Array.from({length:5},(_,i)=>$('f'+i).selectedIndex),[e,l,t,r]=[5,6,7,8].map(i=>+$('f'+i).value),ok=e>l&&l>0&&t>e;
+$('verdict').textContent=m>=4||h===3?'优先复核持仓与退出条件':env===1&&w===1&&[1,2].includes(d)&&h===1&&[2,3].includes(m)?'手动条件一致 · '+(ok?'复核行情时间、仓位和失效位':'先补齐有效的交易计划'):'等待 · 顺势条件尚未全部确认';
+$('risk').textContent=ok?'计划盈亏比 '+((t-e)/(e-l)).toFixed(2)+' ∶ 1 · 单位价差风险 '+fmt(e-l)+(gold()?' · 沪金请按实际合约核算':r>0?' · 按预算折算 '+Math.floor(r/(e-l))+' 单位（未计费用、跳空、资金及交易单位限制）':''):'做多计划需满足 0 < 失效位 < 入场价 < 目标价'}
+let fields=[...Array.from({length:9},(_,i)=>$('f'+i)),$('notes')];fields.forEach(x=>x.oninput=()=>{item().plan[x.id]=x.value;evaluate();save()});
+function render(){
+    list();
+    document.querySelector('article').hidden = !code;
+    if (!code) {
+        $('addForm').open = true;
+        return;
+    }
+    refreshSource();$('title').textContent=stocks.find(x=>x[0]===code)[1];$('status').textContent=code+(gold()?' · 夜盘品种，按原时间分别导入':'');$('saved').textContent='';$('tip').textContent='移动查看行情，点击 K 线记录判断';for(let x of fields)x.value=item().plan[x.id]??x.options?.[0].value??'';charts();marks();evaluate()}
+let req=indexedDB.open('four-period-local-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('s');req.onerror=()=>alert('浏览器本地存储不可用，请使用普通窗口打开');req.onsuccess=()=>{db=req.result;let r=db.transaction('s').objectStore('s').get('all');r.onsuccess=()=>{
+    data=r.result||{};
+    render();
+    if (!window.pagesClient) {
+        syncQuotes();
+        return;
+    }
+    window.pagesClient.start(async()=>{
+        const response=await dashboardRequest('status',{});
+        if (!response.ok) throw new Error('本机行情服务未启动');
+        const state=await response.json();
+        await reloadSnapshot();
+        showQuota(state.quota);
+        applyWatchlist(state.stocks);
+        lastFinished=state.finished;
+        syncQuotes();
+    });
+}};
+</script></html>

@@ -13,6 +13,7 @@ window.pagesClient = (() => {
     const message = dialog.querySelector('[role="status"]');
     const button = form.querySelector('button');
     const keyInput = form.elements.key;
+    const keyLabel = keyInput.closest('label');
     dialog.addEventListener('cancel', event => event.preventDefault());
 
     async function discover() {
@@ -27,7 +28,7 @@ window.pagesClient = (() => {
         token = undefined;
         keyInput.value = '';
         keyInput.disabled = false;
-        keyInput.closest('label').hidden = false;
+        keyLabel.style.display = '';
         button.textContent = '登录';
         message.textContent = text;
         if (!dialog.open) dialog.showModal();
@@ -89,7 +90,7 @@ window.pagesClient = (() => {
             }
             keyInput.value = '';
             keyInput.disabled = true;
-            keyInput.closest('label').hidden = true;
+            keyLabel.style.display = 'none';
             button.textContent = '重试加载行情';
             message.textContent = '已登录，正在加载行情…';
             await connect();

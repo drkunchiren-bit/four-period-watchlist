@@ -151,11 +151,13 @@ dialog{max-width:min(520px,92vw);background:var(--dialog);color:var(--text);bord
 <p>合成周期按沪深常规收盘时刻处理，节假日缩短周保守等待下一周，停牌和数据缺口需核对。手动独立周期请导入完整已收盘数据。回看按最细窗口截断，后续行情可能修改端点。证据日期是当前分解所用数据的截止日期，历史标记不能直接用作成交时刻。</p>
 <p>⑤ 下单前写明失效位、第一压力和风险预算。浮亏不摊平。15 分钟顶背驰先观察，反弹失败考虑减仓，60 分钟关键支撑失守或触及计划止损按可成交条件退出，禁止临时放宽止损。普通 A 股注意当日新仓卖出限制、跳空和跌停。沪金主连仅作观察，实际合约另算乘数与保证金。</p>
 <p>⑥ 每周按买点类型复盘实际成交、费用、最大回撤和每笔盈亏相对计划风险的倍数。用当时可见数据逐根验证，再做样本外检验。规则未经收益验证。</p></details>
-</article></main><script src="chanlun.js?v=6"></script><script src="联读.js?v=6"></script><script src="图表标注.js?v=8"></script><script src="pages.js?v=9913f68e1413"></script><script>
+</article></main><script src="chanlun.js?v=6"></script><script src="联读.js?v=6"></script><script src="图表标注.js?v=8"></script><script src="pages.js?v=09a420574085"></script><script>
 const onlineDashboard = true;
 const stocks=window.watchlist || [],$=id=>document.getElementById(id),period=['周线 · 方向','日线 · 区间','60 分钟 · 位置','15 分钟 · 触发'],esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=x=>+x.toFixed(4),gold=()=>code==='au9999';
 let code=stocks[0]?.[0] || '',db,data={},count=72,offset=0,series=[],active=0;
 let quotes = window.futuQuotes || {};
+let summary={},snapshotVersion='',pendingSymbol='',requestSerial=0,activeRequest;
+const hasRows=symbol=>quotes[symbol]?.rows?.length || summary[symbol]?.last;
 const quoteSource = document.getElementById('source');
 function showQuota(value) {
     if (value) window.historyQuota = value;
@@ -174,8 +176,8 @@ showQuota();
 function showCoverage() {
 $('watchCount').textContent = stocks.length;
 const eligible = stocks.filter(([symbol]) => /^(SH|SZ)/.test(symbol));
-const available = eligible.filter(([symbol]) => quotes[symbol]?.rows?.length);
-const failed = eligible.filter(([symbol]) => quotes[symbol]?.error);
+const available = eligible.filter(([symbol]) => hasRows(symbol));
+const failed = eligible.filter(([symbol]) => (quotes[symbol] || summary[symbol])?.error);
 $('coverage').textContent = '沪深已缓存 ' + available.length + ' / ' + eligible.length +
     (failed.length ? ' · 更新失败 ' + failed.length : '');
 }
@@ -191,6 +193,11 @@ function refreshSource() {
     $('fresh').textContent = usingFutu() && snapshot?.updated ? '获取于 ' + snapshot.updated : '';
     const last = snapshot?.rows?.at(-1);
     const summary = last ? '15 分钟截止 ' + last[0] + ' · ' + snapshot.rows.length + ' 根 · 按收盘时间合成其余周期' : '暂无富途快照';
+    if(onlineDashboard && pendingSymbol===code && !gold()){
+        $('manual').open=item().source==='manual';
+        $('quoteInfo').textContent='正在加载当前个股的完整行情…';
+        return;
+    }
     $('quoteInfo').textContent = gold() ? '沪金主连使用手动行情。' :
         (usingFutu() ? summary : '当前展示手动数据，可切换来源。') +
         (snapshot?.error ? '　最近更新失败，' + snapshot.error : '');
@@ -210,13 +217,40 @@ function refreshChartData(snapshot) {
         charts();
     }
 }
+// Cache complete histories only for visited symbols. A file revision invalidates them together.
+function acceptSnapshot(packet){
+    if(!packet?.version || !Array.isArray(packet.stocks)) throw Error('行情响应无效，请重试');
+    if(packet.version!==snapshotVersion) quotes={};
+    snapshotVersion=packet.version;
+    summary=packet.summary;
+    if(packet.symbol) quotes[packet.symbol]=packet.quote;
+    showQuota(packet.quota);
+    stocks.splice(0,stocks.length,...packet.stocks);
+    if(!stocks.some(([k])=>k===code)){code=packet.symbol;offset=0}
+    showCoverage();
+    render();
+}
+async function fetchSymbol(symbol){
+    const serial=++requestSerial;
+    activeRequest?.abort();
+    const controller=activeRequest=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),45000);
+    pendingSymbol=symbol;
+    try{
+        const response=await dashboardRequest('snapshot?code='+encodeURIComponent(symbol),{signal:controller.signal,cache:'no-store'});
+        if(!response.ok) throw Error('行情读取失败');
+        const packet=await response.json();
+        if(serial!==requestSerial)return;
+        pendingSymbol='';
+        acceptSnapshot(packet);
+    }catch(error){
+        if(serial!==requestSerial)return;
+        pendingSymbol='';
+        throw Error('行情加载失败，请点击「重新载入快照」重试');
+    }finally{clearTimeout(timeout)}
+}
 async function reloadSnapshot() {
-    if (window.pagesClient) {
-        const response=await dashboardRequest('quotes',{signal:AbortSignal.timeout(60000)});
-        if (!response.ok) throw new Error('行情读取失败，请重试');
-        refreshChartData(await response.json());
-        return;
-    }
+    if(onlineDashboard) return fetchSymbol(code);
     return new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = '富途行情.js?v=' + Date.now();
@@ -249,7 +283,10 @@ if (onlineDashboard) {
     logout.onclick=async()=>{
         try {
             if (window.pagesClient) {
-                window.pagesClient.logout().catch(()=>{});
+                clearTimeout(timer);
+                ++requestSerial;activeRequest?.abort();pendingSymbol='';
+                quotes={};summary={};snapshotVersion='';
+                window.pagesClient.logout().finally(()=>location.reload()).catch(()=>{});
                 return;
             }
             const result=await dashboardRequest('logout',{method:'POST'});
@@ -307,7 +344,9 @@ async function syncQuotes(start = false, selectedCode = null) {
         progress.hidden = !quoteUpdateRunning;
         progress.max = state.total || 1;
         progress.value = state.done || 0;
-        if (!quoteUpdateRunning && state.finished && state.finished !== lastFinished) {
+        const changed=onlineDashboard && state.version ? state.version!==snapshotVersion :
+            state.finished && state.finished!==lastFinished;
+        if (!quoteUpdateRunning && changed) {
             try {
                 await reloadSnapshot();
                 lastFinished = state.finished;
@@ -429,10 +468,11 @@ function list() {
         choose.className = key === code ? 'on' : '';
         choose.textContent = name;
         const detail = document.createElement('small');
-        const quote = quotes[key];
+        const quote = quotes[key] || summary[key];
         let label = key === 'au9999' ? '手动行情' : '待更新';
         if (data[key]?.bars.some(bars => bars.length)) label = '已导入';
         if (quote?.rows?.length) label = quote.rows.at(-1)[0].slice(5,10);
+        if (quote?.last) label=quote.last.slice(5,10);
         if (quote?.error) label = quote.error.includes('额度不足') ? '额度不足' : '更新失败';
         detail.textContent = key + ' · ' + label;
         choose.append(detail);
@@ -602,23 +642,22 @@ function render(){
         $('addForm').open = true;
         return;
     }
+    if(onlineDashboard && snapshotVersion && !Object.hasOwn(quotes,code) && pendingSymbol!==code){
+        const requested=code;
+        fetchSymbol(requested).catch(error=>{if(code===requested)$('quoteInfo').textContent=error.message});
+    }
     refreshSource();$('title').textContent=stocks.find(x=>x[0]===code)[1];$('status').textContent=code+(gold()?' · 夜盘品种，按原时间分别导入':'');$('saved').textContent='';$('tip').textContent='移动查看行情，点击 K 线记录判断';for(let x of fields)x.value=item().plan[x.id]??x.options?.[0].value??'';charts();marks();evaluate()}
 let req=indexedDB.open('four-period-local-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('s');req.onerror=()=>alert('浏览器本地存储不可用，请使用普通窗口打开');req.onsuccess=()=>{db=req.result;let r=db.transaction('s').objectStore('s').get('all');r.onsuccess=()=>{
     data=r.result||{};
-    render();
-    if (!window.pagesClient) {
-        syncQuotes();
-        return;
-    }
-    window.pagesClient.start(async()=>{
-        const response=await dashboardRequest('status',{signal:AbortSignal.timeout(25000)});
-        if (!response.ok) throw new Error('本机行情服务未启动');
-        const state=await response.json();
-        await reloadSnapshot();
-        showQuota(state.quota);
-        applyWatchlist(state.stocks);
-        lastFinished=state.finished;
-        syncQuotes();
-    });
+    if(!onlineDashboard){render();syncQuotes();return}
+    const connect=async first=>{
+        if(first) acceptSnapshot(first);
+        else await reloadSnapshot();
+        // Quota checks and update polling must not delay the first chart.
+        setTimeout(()=>syncQuotes(),0);
+    };
+    if(window.pagesClient) window.pagesClient.start(connect);
+    else connect().catch(error=>{$('syncStatus').textContent=error.message});
+
 }};
 </script></html>

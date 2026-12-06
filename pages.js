@@ -3,6 +3,7 @@ window.pagesClient = (() => {
     let origin;
     let token;
     let connect;
+    let discovery;
     const dialog = document.createElement('dialog');
     dialog.id = 'pages-login';
     dialog.innerHTML = '<form><h2>四周期看盘</h2><p>通过 Cloudflare 隧道连接本机行情</p>' +
@@ -52,12 +53,13 @@ window.pagesClient = (() => {
     async function signIn(key) {
         for (let attempt = 0; attempt < 2; attempt++) {
             message.textContent = attempt ? '连接中断，正在重试…' : '正在连接本机后端…';
-            origin = await discover();
+            origin = await (attempt ? discover() : discovery || discover());
+            discovery = null;
             let response;
             try {
                 response = await fetch(origin+'/pages/login', {
-                    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}),
-                    credentials:'omit', redirect:'error', signal:AbortSignal.timeout(20000)
+                    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key,first:true}),
+                    credentials:'omit', redirect:'error', signal:AbortSignal.timeout(45000)
                 });
             } catch (error) {
                 if (attempt === 0 && connectionError(error)) continue;
@@ -69,7 +71,8 @@ window.pagesClient = (() => {
             const session = await response.json();
             if (!/^[A-Za-z0-9_-]{43}$/.test(session.token)) throw new Error('登录响应无效');
             token = session.token;
-            return;
+            delete session.token;
+            return session.version ? session : null;
         }
     }
 
@@ -77,9 +80,10 @@ window.pagesClient = (() => {
         event.preventDefault();
         button.disabled = true;
         try {
+            let first;
             if (!token) {
                 try {
-                    await signIn(keyInput.value.trim());
+                    first=await signIn(keyInput.value.trim());
                 } catch (error) {
                     if (!connectionError(error)) keyInput.value = '';
                     message.textContent = connectionError(error)
@@ -93,7 +97,7 @@ window.pagesClient = (() => {
             keyLabel.style.display = 'none';
             button.textContent = '重试加载行情';
             message.textContent = '已登录，正在加载行情…';
-            await connect();
+            await connect(first);
             dialog.close();
         } catch (error) {
             if (token) {
@@ -110,5 +114,5 @@ window.pagesClient = (() => {
         try { await request('logout',{method:'POST'}); } finally { open('已退出登录'); }
     }
 
-    return {request, logout, start(onConnect) {connect=onConnect;open();}};
+    return {request, logout, start(onConnect) {connect=onConnect;discovery=discover().catch(()=>discover());discovery.catch(()=>{discovery=null});open();}};
 })();

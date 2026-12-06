@@ -96,7 +96,7 @@ dialog{max-width:min(520px,92vw);background:var(--dialog);color:var(--text);bord
 <div role="status" id="watchMessage"></div><p><input id=q placeholder="搜索名称或代码"></p><div id=list></div></aside><article>
 <div class=row><h2 id=title></h2><small id=status></small></div>
 <section><nav><label>行情来源<select id="source"><option value="futu">富途 OpenD · 前复权</option><option value="manual">手动导入</option></select></label><button id="reload">重新载入快照</button><span id="fresh"></span></nav>
-<p id="quoteInfo"></p><small>登录 OpenD 后，点击顶部「一键更新行情」即可更新全部沪深自选股。电脑重启后，双击同目录的「启动看盘.command」打开网页。合成成交量按 15 分钟逐根相加，可能与富途独立日线、周线有差异。当前小时、当天和本周的合成线可能仍在形成。</small>
+<p id="quoteInfo"></p><small>登录 OpenD 后，点击顶部「一键更新行情」即可更新全部沪深自选股。本机看盘请使用「启动看盘.command」，网页远程连接请使用「线上看盘.command」。合成成交量按 15 分钟逐根相加，可能与富途独立日线、周线有差异。当前小时、当天和本周的合成线可能仍在形成。</small>
 <details id="manual"><summary>从本地文件导入行情</summary><nav><select id=tf><option value="3">15 分钟</option><option value="2">60 分钟</option><option value="1">日线</option><option value="0">周线</option></select><select id=stamp><option value="0">收盘时间戳</option><option value="1">开盘时间戳</option></select><button class=primary id=load>导入本地行情</button><input hidden multiple type=file id=files accept=".csv,.txt,.tsv"><button id=sample>下载格式模板</button></nav>
 <p id=msg role=status></p><details open><summary>首次使用 · 行情格式与合成规则</summary>选择周期后导入 CSV / TSV，可多选同周期文件。列名支持中文或英文。日期时间（如 2026-12-01 09:45）、开盘、最高、最低、收盘必填，成交量可选。代码列可混合多个标的，省略时归入当前标的。沪金保留原时间戳。仅导入已收盘数据，使用同一复权口径和交易所当地时间。重复时间以新数据覆盖。<br>A 股及 ETF 可仅导入 15 分钟数据，按午休分段合成 60 分钟、日线、周线。更高周期优先使用独立导入的数据，留意各图截止时间。缺失时段及最后一周可能不完整。沪金请分别导入四周期。数据保存在当前浏览器，请定期备份手动数据和笔记。</details></details></section>
 <nav><b>多周期联读</b><button id=less>放大</button><button id=more>缩小</button><button id=prev>回看</button><button id=next>前进</button><button id=latest>最新</button><small id=range></small></nav>
@@ -263,7 +263,7 @@ async function syncQuotes(start = false) {
     } catch (error) {
         progress.hidden = true;
         status.style.color = 'var(--notice)';
-        status.textContent = onlineDashboard ? '行情服务暂不可用，请稍后重试。' : '请双击「启动看盘.command」并刷新网页。如浏览器询问，请允许本机连接。';
+        status.textContent = onlineDashboard ? '行情服务暂不可用，请检查 Mac 上的隧道与 OpenD。' : '请双击「启动看盘.command」并刷新网页。如浏览器询问，请允许本机连接。';
     } finally {
         requestPending = false;
         button.disabled = busy;
